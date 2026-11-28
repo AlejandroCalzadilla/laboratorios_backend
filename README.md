@@ -36,12 +36,12 @@ API RESTful para la gestión integral de laboratorios académicos de la FICCT (U
    DB_PASSWORD=tu_password
    ```
 
-3. Crear esquema y sembrar la base de datos (`labs`):
+3. Crear esquema y sembrar la base de datos (`labs`) con los scripts incluidos en `database/sql/`:
    ```bash
    psql -h 127.0.0.1 -U postgres -d labs -v ON_ERROR_STOP=1 \
-     -f ../../laboratorios/schema_laboratorios.sql \
-     -f ../seeder.sql \
-     -f ../../laboratorios/seeds_ficct_2_2026.sql
+     -f database/sql/script.sql \
+     -f database/sql/seeder.sql \
+     -f database/sql/seeds_ficct_2_2026.sql
    ```
 
 4. Iniciar servidor de desarrollo:
