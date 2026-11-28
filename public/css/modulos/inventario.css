@@ -1,0 +1,6 @@
+/* ===== Módulo: Inventario ===== */
+/* Estilos exclusivos de la interfaz "Inventario" (vista: modulos/inventario.blade.php) */
+
+.modulo-inventario {
+    width: 100%;
+}

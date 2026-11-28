@@ -1,0 +1,53 @@
+/* ===== Estilos comunes de los módulos ===== */
+
+/* Con 10 opciones el menú puede ocupar mucho: permite que se acomode en varias filas */
+.navbar-menu {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+}
+
+.user-info { cursor: pointer; }
+.user-avatar { cursor: pointer; }
+
+.modulo {
+    width: 100%;
+}
+
+.modulo-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.modulo-header h2 {
+    margin: 0;
+}
+
+.badge-acceso {
+    background: #dbe7fd;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.badge-acceso:empty {
+    display: none;
+}
+
+.modulo-desc {
+    color: #64748b;
+    margin: 0 0 20px;
+}
+
+.modulo-vacio {
+    border: 2px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 40px 20px;
+    text-align: center;
+    color: #94a3b8;
+}

@@ -1,0 +1,275 @@
+/* ===== Módulo: Perfil ===== */
+/* Estilos exclusivos de la interfaz "Perfil" (vista: modulos/perfil.blade.php) */
+
+.modulo-perfil {
+    --perfil-azul: #1a5cff;
+    --perfil-azul-hover: #1448cc;
+    --perfil-texto: #1e293b;
+    --perfil-suave: #64748b;
+    --perfil-borde: #e2e8f0;
+    width: 100%;
+}
+
+.modulo-perfil [hidden] {
+    display: none !important;
+}
+
+/* ---- Alertas ---- */
+.perfil-alerta {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 0.92rem;
+}
+.perfil-alerta--ok {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46;
+}
+.perfil-alerta--error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+/* ---- Layout ---- */
+.perfil-grid {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.perfil-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.perfil-card {
+    background: #fff;
+    border: 1px solid var(--perfil-borde);
+    border-radius: 12px;
+    padding: 24px;
+}
+.perfil-titulo {
+    margin: 0 0 16px;
+    font-size: 1.05rem;
+    color: var(--perfil-texto);
+}
+.perfil-nota {
+    margin: -8px 0 16px;
+    font-size: 0.85rem;
+    color: var(--perfil-suave);
+}
+
+/* ---- Resumen (foto + nombre) ---- */
+.perfil-resumen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+}
+.perfil-foto {
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #e2e8f0;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 2px var(--perfil-borde);
+}
+.perfil-foto-acciones {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+.perfil-nombre {
+    margin: 8px 0 0;
+    font-size: 1.1rem;
+    color: var(--perfil-texto);
+}
+.perfil-email {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--perfil-suave);
+    word-break: break-all;
+}
+.perfil-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+.perfil-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.perfil-chip--principal {
+    background: #e8f0ff;
+    color: var(--perfil-azul);
+}
+.perfil-estado {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+.perfil-estado--activo {
+    background: #ecfdf5;
+    color: #047857;
+}
+.perfil-estado--inactivo {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+/* ---- Formulario ---- */
+.perfil-campos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+.perfil-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.perfil-campo label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--perfil-suave);
+}
+.perfil-campo input,
+.perfil-campo select {
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    color: var(--perfil-texto);
+    background: #fff;
+    font-family: inherit;
+}
+.perfil-campo input:focus,
+.perfil-campo select:focus {
+    outline: none;
+    border-color: var(--perfil-azul);
+    box-shadow: 0 0 0 3px rgba(26, 92, 255, 0.15);
+}
+.perfil-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+/* ---- Botones ---- */
+.perfil-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+.perfil-btn-prim {
+    background: var(--perfil-azul);
+    color: #fff;
+}
+.perfil-btn-prim:hover:not(:disabled) {
+    background: var(--perfil-azul-hover);
+}
+.perfil-btn-sec {
+    background: #fff;
+    border-color: #cbd5e1;
+    color: var(--perfil-texto);
+}
+.perfil-btn-sec:hover:not(:disabled) {
+    background: #f8fafc;
+}
+.perfil-btn-link {
+    background: none;
+    color: var(--perfil-suave);
+    padding: 4px 8px;
+    font-size: 0.82rem;
+}
+.perfil-btn-link:hover {
+    color: #b91c1c;
+}
+.perfil-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ---- Datos de solo lectura ---- */
+.perfil-datos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 24px;
+    margin: 0;
+}
+.perfil-datos dt {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--perfil-suave);
+}
+.perfil-datos dd {
+    margin: 4px 0 0;
+    font-weight: 500;
+    color: var(--perfil-texto);
+}
+
+/* ---- Horarios ---- */
+.perfil-tabla-wrap {
+    overflow-x: auto;
+}
+.perfil-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+}
+.perfil-tabla th,
+.perfil-tabla td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--perfil-borde);
+}
+.perfil-tabla th {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--perfil-suave);
+}
+.perfil-tabla tbody tr:last-child td {
+    border-bottom: none;
+}
+.perfil-vacio {
+    padding: 16px;
+    text-align: center;
+    color: var(--perfil-suave);
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 820px) {
+    .perfil-grid {
+        grid-template-columns: 1fr;
+    }
+    .perfil-campos,
+    .perfil-datos {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,327 @@
+/* ===== Módulo: Usuarios ===== */
+/* Estilos exclusivos de la interfaz "Usuarios" (vista: modulos/usuarios.blade.php) */
+
+.modulo-usuarios {
+    width: 100%;
+}
+
+/* Barra de búsqueda */
+.modulo-usuarios .usr-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 20px 0 8px;
+}
+.modulo-usuarios .usr-buscar { flex: 1 1 320px; }
+.modulo-usuarios .usr-contador { color: #6b7280; font-size: 14px; margin: 4px 0 16px; }
+
+.modulo-usuarios .usr-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+    color: #1f2937;
+}
+.modulo-usuarios .usr-toolbar .usr-input { width: auto; }
+.modulo-usuarios .usr-input:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+    border-color: #2563eb;
+}
+
+/* Lista */
+.modulo-usuarios .usr-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+}
+.modulo-usuarios .usr-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+}
+.modulo-usuarios .usr-card-top { display: flex; gap: 14px; align-items: center; }
+.modulo-usuarios .usr-avatar {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #e0e7ff;
+    color: #2563eb;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 18px;
+}
+.modulo-usuarios .usr-avatar-xl {
+    width: 120px;
+    height: 120px;
+    font-size: 36px;
+    border: 3px solid #e5e7eb;
+    margin: 0 auto;
+}
+.modulo-usuarios .usr-nombre { font-weight: 700; color: #1f2937; margin: 0; }
+.modulo-usuarios .usr-email {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: #6b7280;
+    overflow-wrap: anywhere;
+}
+.modulo-usuarios .usr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.modulo-usuarios .usr-chips-centro { justify-content: center; }
+.modulo-usuarios .usr-chip {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #f3f4f6;
+    color: #374151;
+}
+.modulo-usuarios .usr-chip.principal { background: #dbeafe; color: #1d4ed8; }
+.modulo-usuarios .usr-chip.activo { background: #d1fae5; color: #047857; }
+.modulo-usuarios .usr-chip.inactivo { background: #fee2e2; color: #b91c1c; }
+
+.modulo-usuarios .usr-datos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 14px;
+    margin: 0;
+    font-size: 13px;
+}
+.modulo-usuarios .usr-datos dt { color: #6b7280; }
+.modulo-usuarios .usr-datos dd { margin: 0; color: #1f2937; font-weight: 600; overflow-wrap: anywhere; }
+.modulo-usuarios .usr-datos-2 { font-size: 14px; gap: 14px 20px; }
+
+/* Acciones de la tarjeta */
+.modulo-usuarios .usr-acciones {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid #f3f4f6;
+}
+
+/* "Ver detalles": solo texto, sin forma de botón */
+.modulo-usuarios .usr-link {
+    padding: 4px 2px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #2563eb;
+    cursor: pointer;
+}
+.modulo-usuarios .usr-link:hover { text-decoration: underline; }
+.modulo-usuarios .usr-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; border-radius: 4px; }
+.modulo-usuarios .usr-link-suave { color: #6b7280; font-weight: 500; font-size: 13px; }
+.modulo-usuarios .usr-link[hidden] { display: none; }
+
+/* Eliminar: icono */
+.modulo-usuarios .usr-icon-btn {
+    margin-left: auto;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: #9ca3af;
+    cursor: pointer;
+}
+.modulo-usuarios .usr-icon-btn:hover { background: #fee2e2; color: #b91c1c; }
+.modulo-usuarios .usr-icon-btn:focus-visible { outline: 2px solid #b91c1c; outline-offset: 2px; }
+
+/* Botones */
+.modulo-usuarios .usr-btn {
+    padding: 8px 14px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+    color: #1f2937;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.modulo-usuarios .usr-btn:hover { background: #f9fafb; }
+.modulo-usuarios .usr-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.modulo-usuarios .usr-btn-primario { background: #2563eb; border-color: #2563eb; color: #fff; }
+.modulo-usuarios .usr-btn-primario:hover { background: #1d4ed8; }
+.modulo-usuarios .usr-btn-peligro { background: #dc2626; border-color: #dc2626; color: #fff; }
+.modulo-usuarios .usr-btn-peligro:hover { background: #b91c1c; }
+.modulo-usuarios .usr-btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* ===== Diálogos: siempre centrados ===== */
+.modulo-usuarios .usr-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(520px, 94vw);
+    max-height: 90vh;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background: #fff;
+    color: #1f2937;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .25);
+    overflow: hidden;
+}
+.modulo-usuarios .usr-dialog[open] { display: flex; flex-direction: column; }
+.modulo-usuarios .usr-dialog-xl { width: min(980px, 94vw); }
+.modulo-usuarios .usr-dialog::backdrop { background: rgba(17, 24, 39, .5); }
+.modulo-usuarios .usr-dialog form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+}
+.modulo-usuarios .usr-dlg-head {
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 22px;
+    border-bottom: 1px solid #e5e7eb;
+}
+.modulo-usuarios .usr-dlg-head h3 { margin: 0; font-size: 18px; }
+.modulo-usuarios .usr-x {
+    border: 0;
+    background: none;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    color: #6b7280;
+}
+.modulo-usuarios .usr-dlg-body { flex: 1; min-height: 0; padding: 20px 22px; overflow: auto; }
+.modulo-usuarios .usr-dlg-foot {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: 1px solid #e5e7eb;
+}
+
+/* ===== Disposición tipo Perfil (panel lateral + tarjetas) ===== */
+.modulo-usuarios .usr-perfil {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 20px;
+    align-items: start;
+}
+.modulo-usuarios .usr-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.modulo-usuarios .usr-panel {
+    padding: 20px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+}
+.modulo-usuarios .usr-panel h4 { margin: 0 0 14px; font-size: 16px; color: #1f2937; }
+.modulo-usuarios .usr-panel ul { margin: 0; padding-left: 18px; font-size: 14px; }
+.modulo-usuarios .usr-nada { margin: 0; font-size: 14px; color: #6b7280; }
+.modulo-usuarios .usr-aside {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+}
+.modulo-usuarios .usr-aside-nombre { margin: 8px 0 0; font-size: 17px; font-weight: 700; color: #1f2937; }
+.modulo-usuarios .usr-aside > div:first-child { width: 100%; }
+
+/* Formulario */
+.modulo-usuarios .usr-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px 16px;
+}
+.modulo-usuarios .usr-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #6b7280;
+}
+.modulo-usuarios .usr-roles { margin: 18px 0 0; padding: 12px 14px; border: 1px solid #e5e7eb; border-radius: 10px; }
+.modulo-usuarios .usr-roles legend { padding: 0 6px; font-size: 13px; font-weight: 600; color: #6b7280; }
+.modulo-usuarios .usr-rol-fila { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 14px; }
+.modulo-usuarios .usr-rol-fila .principal { margin-left: auto; font-size: 13px; color: #6b7280; display: flex; gap: 6px; align-items: center; }
+.modulo-usuarios .usr-roles small { color: #6b7280; }
+.modulo-usuarios .usr-errores {
+    margin: 0;
+    padding: 10px 14px 10px 30px;
+    background: #fef2f2;
+    color: #b91c1c;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+/* Utilidades del formulario crear / modificar */
+.modulo-usuarios [hidden] { display: none !important; }
+.modulo-usuarios .usr-dialog[data-modo="crear"] .usr-solo-editar { display: none; }
+.modulo-usuarios .usr-foto-acciones { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.modulo-usuarios .usr-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
+.modulo-usuarios .usr-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.modulo-usuarios .usr-avatar svg { display: block; }
+
+/* Horarios editables */
+.modulo-usuarios .usr-panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.modulo-usuarios .usr-panel-head h4 { margin: 0; }
+.modulo-usuarios .usr-horarios { display: flex; flex-direction: column; gap: 12px; }
+.modulo-usuarios .usr-hor-fila {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr 1.2fr auto;
+    gap: 12px;
+    align-items: end;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #f3f4f6;
+}
+.modulo-usuarios .usr-hor-fila:last-child { border-bottom: 0; padding-bottom: 0; }
+.modulo-usuarios .usr-hor-fila label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #6b7280;
+}
+.modulo-usuarios .usr-hor-fila .usr-icon-btn { margin-left: 0; width: 40px; height: 40px; }
+
+/* Tabla de horarios */
+.modulo-usuarios .usr-tabla-wrap { overflow-x: auto; }
+.modulo-usuarios .usr-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
+.modulo-usuarios .usr-tabla th,
+.modulo-usuarios .usr-tabla td { padding: 6px 10px; text-align: left; border-bottom: 1px solid #f3f4f6; }
+.modulo-usuarios .usr-tabla th { color: #6b7280; font-weight: 600; }
+
+/* Toast */
+.modulo-usuarios .usr-toast {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    padding: 12px 18px;
+    border-radius: 10px;
+    background: #1f2937;
+    color: #fff;
+    font-size: 14px;
+    z-index: 9999;
+}
+.modulo-usuarios .usr-toast.error { background: #b91c1c; }
+
+@media (max-width: 720px) {
+    .modulo-usuarios .usr-perfil { grid-template-columns: 1fr; }
+    .modulo-usuarios .usr-grid,
+    .modulo-usuarios .usr-datos-2 { grid-template-columns: 1fr; }
+    .modulo-usuarios .usr-hor-fila { grid-template-columns: 1fr 1fr; }
+}
