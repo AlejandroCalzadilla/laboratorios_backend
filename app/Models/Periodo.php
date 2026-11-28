@@ -15,7 +15,6 @@ class Periodo extends Model
         'fecha_apertura',
         'fecha_finalizacion',
         'activo',
-        'carrera_id',
     ];
 
     protected $casts = [
@@ -23,11 +22,6 @@ class Periodo extends Model
         'semestre' => 'integer',
         'activo'   => 'boolean',
     ];
-
-    public function carrera()
-    {
-        return $this->belongsTo(Carrera::class, 'carrera_id');
-    }
 
     public function gruposPeriodo()
     {

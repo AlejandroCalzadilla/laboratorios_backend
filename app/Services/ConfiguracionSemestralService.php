@@ -67,8 +67,7 @@ class ConfiguracionSemestralService
 
     public function listar_periodos(): array
     {
-        return Periodo::with('carrera')
-            ->orderByDesc('gestion')
+        return Periodo::orderByDesc('gestion')
             ->orderByDesc('semestre')
             ->get()
             ->map(fn (Periodo $p) => [
@@ -79,9 +78,6 @@ class ConfiguracionSemestralService
                 'fecha_finalizacion' => $p->fecha_finalizacion,
                 'activo'             => (bool) $p->activo,
                 'estado'             => (bool) $p->activo,
-                'carrera_id'         => $p->carrera_id,
-                'carrera'            => $p->carrera?->nombre,
-                'carrera_sigla'      => $p->carrera?->sigla,
             ])
             ->values()
             ->all();
@@ -95,7 +91,6 @@ class ConfiguracionSemestralService
             'fecha_apertura'     => $data['fecha_apertura'],
             'fecha_finalizacion' => $data['fecha_finalizacion'],
             'activo'             => $data['activo'] ?? $data['estado'] ?? true,
-            'carrera_id'         => (int) $data['carrera_id'],
         ]);
     }
 
@@ -121,7 +116,7 @@ class ConfiguracionSemestralService
     {
         $base = Grupo::with('materia')->orderBy('codigo')->get();
 
-        $gruposPeriodo = GrupoPeriodo::with(['grupo.materia', 'periodo.carrera'])
+        $gruposPeriodo = GrupoPeriodo::with(['grupo.materia', 'periodo'])
             ->when(!empty($filtros['periodo_id']), fn ($q) => $q->where('periodo_id', (int) $filtros['periodo_id']))
             ->get()
             ->map(fn (GrupoPeriodo $gp) => [
@@ -133,7 +128,7 @@ class ConfiguracionSemestralService
                 'materia_sigla'    => $gp->grupo?->materia?->sigla,
                 'materia_nombre'   => $gp->grupo?->materia?->nombre,
                 'periodo_id'       => $gp->periodo_id,
-                'periodo'          => $gp->periodo ? "{$gp->periodo->gestion}-{$gp->periodo->semestre} ({$gp->periodo->carrera?->sigla})" : null,
+                'periodo'          => $gp->periodo ? "{$gp->periodo->gestion}-{$gp->periodo->semestre}" : null,
                 'docente'          => $gp->docente,
             ])
             ->values()

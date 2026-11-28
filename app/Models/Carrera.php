@@ -11,11 +11,6 @@ class Carrera extends Model
 
     protected $fillable = ['codigo', 'nombre', 'sigla'];
 
-    public function periodos()
-    {
-        return $this->hasMany(Periodo::class, 'carrera_id');
-    }
-
     public function usuarios()
     {
         return $this->belongsToMany(Usuario::class, 'Carrera_usuario', 'carrera_id', 'usuario_ci');

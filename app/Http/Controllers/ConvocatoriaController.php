@@ -12,7 +12,7 @@ class ConvocatoriaController
     public function index(Request $request)
     {
         try {
-            $query = Convocatoria::with(['periodo.carrera', 'creador'])
+            $query = Convocatoria::with(['periodo', 'creador'])
                 ->orderByRaw("CASE WHEN estado = 'VIGENTE' THEN 0 WHEN estado = 'BORRADOR' THEN 1 ELSE 2 END")
                 ->orderByDesc('fecha_publicacion')
                 ->orderByDesc('id');
@@ -60,7 +60,7 @@ class ConvocatoriaController
                 'creado_por_ci'      => $data['creado_por_ci'] ?? $request->header('X-Usuario-Ci') ?? $request->header('X-Usuario-Id'),
             ]);
 
-            $conv->load(['periodo.carrera', 'creador']);
+            $conv->load(['periodo', 'creador']);
             return response()->apiSuccess(['convocatoria' => $this->formatear($conv)], 'Convocatoria creada exitosamente.', 201);
         } catch (ValidationException $e) {
             return response()->apiError('Error de validación.', $e->errors(), 422);
@@ -91,7 +91,7 @@ class ConvocatoriaController
             ]);
 
             $conv->update($data);
-            $conv->load(['periodo.carrera', 'creador']);
+            $conv->load(['periodo', 'creador']);
 
             return response()->apiSuccess(['convocatoria' => $this->formatear($conv)], 'Convocatoria actualizada exitosamente.');
         } catch (ValidationException $e) {
@@ -129,7 +129,6 @@ class ConvocatoriaController
                 'id'       => $c->periodo->id,
                 'gestion'  => $c->periodo->gestion,
                 'semestre' => $c->periodo->semestre,
-                'carrera'  => $c->periodo->carrera?->sigla,
             ] : null,
             'creador'            => $c->creador ? $c->creador->nombre_completo : null,
         ];

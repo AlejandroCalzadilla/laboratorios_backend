@@ -115,7 +115,6 @@ class ConfiguracionSemestralController
                 'fecha_apertura'     => 'required|date',
                 'fecha_finalizacion' => 'required|date|after:fecha_apertura',
                 'activo'             => 'sometimes|boolean',
-                'carrera_id'         => 'required|integer|exists:Carrera,id',
             ]);
             return response()->apiSuccess(['periodo' => $this->service->crear_periodo($v)], 'Periodo creado.', 201);
         } catch (ValidationException $e) {
@@ -135,7 +134,6 @@ class ConfiguracionSemestralController
                 'fecha_finalizacion' => 'sometimes|date',
                 'activo'             => 'sometimes|boolean',
                 'estado'             => 'sometimes|boolean',
-                'carrera_id'         => 'sometimes|integer|exists:Carrera,id',
             ]);
             return response()->apiSuccess(['periodo' => $this->service->modificar_periodo($id, $v)], 'Periodo actualizado.');
         } catch (DomainException $e) {
