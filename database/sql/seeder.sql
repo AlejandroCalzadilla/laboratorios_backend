@@ -121,10 +121,115 @@ INSERT INTO "public"."Convocatoria" (
     'Secretaría de Carrera Redes y Telecomunicaciones - Piso 2', 'VIGENTE', 1, '1000002');
 
 -- 10. INVENTARIO, TICKETS Y OBJETOS PERDIDOS
-INSERT INTO "public"."Item_inventario" ("id", "codigo", "nombre", "descripcion", "stock") VALUES
-(1, 'PC-LAB41-01', 'Computadora Dell OptiPlex i7', '16GB RAM, SSD 512GB, Monitor 24 pulgadas', 40),
-(2, 'PROY-LAB41', 'Proyector Epson PowerLite X49', 'Proyector HD instalado en techo de Lab 41', 1),
-(3, 'SW-LAB42-01', 'Switch Cisco Catalyst 2960', '24 puertos Gigabit Ethernet administrable', 6);
+INSERT INTO "public"."Item_inventario" (
+    "id", "codigo", "nombre", "descripcion", "stock",
+    "tipo", "estado", "ubicacion", "laboratorio_id", "item_padre_id"
+) VALUES
+-- Equipos base (IDs 1..3 preservados para integridad de tickets y pruebas)
+(1, 'PC-LAB41-01', 'PC Estación 01 · Dell OptiPlex 7090', 'Core i7, 16GB RAM, SSD 512GB', 1, 'PC', 'OPERATIVO', 'LABORATORIO', 1, NULL),
+(2, 'PROY-LAB41',  'Proyector Epson PowerLite X49', 'Proyector HD instalado en techo de Lab 41', 1, 'EQUIPO_GENERAL', 'OPERATIVO', 'LABORATORIO', 1, NULL),
+(3, 'SW-LAB42-01', 'Switch Cisco Catalyst 2960', '24 puertos Gigabit Ethernet administrable', 6, 'EQUIPO_GENERAL', 'OPERATIVO', 'LABORATORIO', 2, NULL);
+
+SELECT setval(pg_get_serial_sequence('"public"."Item_inventario"', 'id'), 3);
+
+DO $$
+DECLARE
+    lab RECORD;
+    lab_tag TEXT;
+    pc_id INT;
+    n INT;
+    n_pad TEXT;
+    pc_codigo TEXT;
+    pc_estado TEXT;
+BEGIN
+    FOR lab IN SELECT id, codigo FROM "public"."Laboratorio" ORDER BY id LOOP
+        lab_tag := REPLACE(lab.codigo, '-', '');
+
+        -- 1 PC Docente por laboratorio + sus 4 componentes
+        INSERT INTO "public"."Item_inventario" (
+            "codigo", "nombre", "descripcion", "stock",
+            "tipo", "estado", "ubicacion", "laboratorio_id", "item_padre_id"
+        ) VALUES (
+            'PC-' || lab_tag || '-DOC',
+            'PC Docente · ' || lab.codigo,
+            'Estación principal del docente · Core i7, 16GB RAM, SSD 512GB',
+            1, 'PC', 'OPERATIVO', 'LABORATORIO', lab.id, NULL
+        ) RETURNING id INTO pc_id;
+
+        INSERT INTO "public"."Item_inventario" (
+            "codigo", "nombre", "descripcion", "stock",
+            "tipo", "estado", "ubicacion", "laboratorio_id", "item_padre_id"
+        ) VALUES
+        ('MON-' || lab_tag || '-DOC', 'Monitor 24" FHD · Docente ' || lab.codigo, 'Panel IPS FHD conectado a PC Docente', 1, 'COMPONENTE', 'OPERATIVO', 'LABORATORIO', lab.id, pc_id),
+        ('CPU-' || lab_tag || '-DOC', 'Gabinete Workstation · Docente ' || lab.codigo, 'Core i7 / 16GB RAM / SSD 512GB', 1, 'COMPONENTE', 'OPERATIVO', 'LABORATORIO', lab.id, pc_id),
+        ('TEC-' || lab_tag || '-DOC', 'Teclado USB · Docente ' || lab.codigo, 'Distribución Español Latino', 1, 'COMPONENTE', 'OPERATIVO', 'LABORATORIO', lab.id, pc_id),
+        ('MOU-' || lab_tag || '-DOC', 'Mouse Óptico USB · Docente ' || lab.codigo, 'USB 1000 DPI', 1, 'COMPONENTE', 'OPERATIVO', 'LABORATORIO', lab.id, pc_id);
+
+        -- 20 PCs Estudiantes por laboratorio + sus 4 componentes cada una
+        FOR n IN 1..20 LOOP
+            n_pad := LPAD(n::TEXT, 2, '0');
+            pc_codigo := 'PC-' || lab_tag || '-' || n_pad;
+
+            IF pc_codigo = 'PC-LAB41-01' THEN
+                pc_id := 1;
+                pc_estado := 'OPERATIVO';
+            ELSE
+                pc_estado := CASE
+                    WHEN n = 10 OR (n = 18 AND lab.id % 2 = 1) THEN 'DANADO'
+                    WHEN n = 6 OR (n = 14 AND lab.id % 2 = 0) THEN 'EN_MANTENIMIENTO'
+                    ELSE 'OPERATIVO'
+                END;
+
+                INSERT INTO "public"."Item_inventario" (
+                    "codigo", "nombre", "descripcion", "stock",
+                    "tipo", "estado", "ubicacion", "laboratorio_id", "item_padre_id"
+                ) VALUES (
+                    pc_codigo,
+                    'PC Estación ' || n_pad || ' · ' || lab.codigo,
+                    CASE pc_estado
+                        WHEN 'DANADO' THEN 'Reportada con falla de hardware para revisión técnica'
+                        WHEN 'EN_MANTENIMIENTO' THEN 'En mantenimiento preventivo / actualización de software'
+                        ELSE 'Core i7, 16GB RAM, SSD 512GB'
+                    END,
+                    1, 'PC', pc_estado, 'LABORATORIO', lab.id, NULL
+                ) RETURNING id INTO pc_id;
+            END IF;
+
+            INSERT INTO "public"."Item_inventario" (
+                "codigo", "nombre", "descripcion", "stock",
+                "tipo", "estado", "ubicacion", "laboratorio_id", "item_padre_id"
+            ) VALUES
+            ('MON-' || lab_tag || '-' || n_pad, 'Monitor 24" FHD #' || n_pad, 'Resolución FHD IPS · ' || pc_codigo, 1, 'COMPONENTE', 'OPERATIVO', 'LABORATORIO', lab.id, pc_id),
+            ('CPU-' || lab_tag || '-' || n_pad, 'Gabinete #' || n_pad || ' · ' || lab.codigo, 'Core i7 / 16GB RAM / SSD 512GB', 1, 'COMPONENTE', pc_estado, 'LABORATORIO', lab.id, pc_id),
+            ('TEC-' || lab_tag || '-' || n_pad, 'Teclado USB #' || n_pad, 'Distribución Español Latino', 1, 'COMPONENTE', 'OPERATIVO', 'LABORATORIO', lab.id, pc_id),
+            ('MOU-' || lab_tag || '-' || n_pad, 'Mouse Óptico #' || n_pad, 'USB 1000 DPI', 1, 'COMPONENTE', 'OPERATIVO', 'LABORATORIO', lab.id, pc_id);
+        END LOOP;
+
+        -- Equipo general de sala (proyector) para labs distintos de LAB-41
+        IF lab.codigo <> 'LAB-41' THEN
+            INSERT INTO "public"."Item_inventario" (
+                "codigo", "nombre", "descripcion", "stock",
+                "tipo", "estado", "ubicacion", "laboratorio_id", "item_padre_id"
+            ) VALUES (
+                'PROY-' || lab_tag,
+                'Proyector Multimedia · ' || lab.codigo,
+                'Proyector instalado en techo del aula',
+                1, 'EQUIPO_GENERAL', 'OPERATIVO', 'LABORATORIO', lab.id, NULL
+            );
+        END IF;
+    END LOOP;
+END $$;
+
+-- Repuestos y consumibles en Depósito Central (ubicacion = 'DEPOSITO', laboratorio_id = NULL)
+INSERT INTO "public"."Item_inventario" (
+    "codigo", "nombre", "descripcion", "stock",
+    "tipo", "estado", "ubicacion", "laboratorio_id", "item_padre_id"
+) VALUES
+('REP-MON-01',  'Monitor Dell 24" Repuesto A', 'Monitor de reemplazo en depósito central', 1, 'COMPONENTE', 'OPERATIVO', 'DEPOSITO', NULL, NULL),
+('REP-TEC-01',  'Teclado Logitech K120 Repuesto', 'Nuevo en caja sin asignar', 1, 'COMPONENTE', 'OPERATIVO', 'DEPOSITO', NULL, NULL),
+('REP-MOU-01',  'Mouse Óptico Logitech M90 Repuesto', 'Nuevo en caja sin asignar', 1, 'COMPONENTE', 'OPERATIVO', 'DEPOSITO', NULL, NULL),
+('CON-HDMI-01', 'Cables HDMI 2.0 (2 metros)', 'Stock de cables HDMI de repuesto', 12, 'CONSUMIBLE', 'OPERATIVO', 'DEPOSITO', NULL, NULL),
+('CON-UTP-01',  'Patch Cords Cat6 1.5m', 'Stock para prácticas de redes y reemplazos', 30, 'CONSUMIBLE', 'OPERATIVO', 'DEPOSITO', NULL, NULL);
 
 INSERT INTO "public"."Ticket_incidencia" (
     "id", "asunto", "descripcion", "solucion_aplicada", "estado", "prioridad",

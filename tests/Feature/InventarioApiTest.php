@@ -66,5 +66,62 @@ class InventarioApiTest extends TestCase
             'codigo_reclamador' => '1000007',
         ])->assertStatus(200);
     }
+
+    public function test_composite_pc_con_componentes_y_filtros(): void
+    {
+        $pcRes = $this->postJson('/api/inventario/items', [
+            'codigo' => 'TEST-PC-41',
+            'nombre' => 'PC Prueba Lab 41',
+            'descripcion' => 'i7 16GB',
+            'stock' => 1,
+            'tipo' => 'PC',
+            'estado' => 'OPERATIVO',
+            'ubicacion' => 'LABORATORIO',
+            'laboratorio_id' => 1,
+        ]);
+        $pcRes->assertStatus(201)->assertJsonPath('data.item.tipo', 'PC');
+        $pcId = $pcRes->json('data.item.id');
+
+        $compRes = $this->postJson('/api/inventario/items', [
+            'codigo' => 'TEST-MON-41',
+            'nombre' => 'Monitor Prueba 24',
+            'stock' => 1,
+            'tipo' => 'COMPONENTE',
+            'ubicacion' => 'LABORATORIO',
+            'laboratorio_id' => 1,
+            'item_padre_id' => $pcId,
+        ]);
+        $compRes->assertStatus(201)->assertJsonPath('data.item.item_padre_id', $pcId);
+
+        $list = $this->getJson('/api/inventario/items?tipo=PC&laboratorio_id=1');
+        $list->assertStatus(200);
+        $items = collect($list->json('data.items'));
+        $pc = $items->firstWhere('id', $pcId);
+
+        $this->assertNotNull($pc);
+        $this->assertSame(1, $pc['componentes_count']);
+        $this->assertCount(1, $pc['componentes']);
+        $this->assertSame('TEST-MON-41', $pc['componentes'][0]['codigo']);
+    }
+
+    public function test_rechaza_ubicacion_laboratorio_sin_lab_y_pc_con_padre(): void
+    {
+        $this->postJson('/api/inventario/items', [
+            'codigo' => 'TEST-INV-LOC',
+            'nombre' => 'Sin Lab',
+            'stock' => 1,
+            'ubicacion' => 'LABORATORIO',
+        ])->assertStatus(422);
+
+        $this->postJson('/api/inventario/items', [
+            'codigo' => 'TEST-INV-PC',
+            'nombre' => 'PC con padre',
+            'stock' => 1,
+            'tipo' => 'PC',
+            'ubicacion' => 'LABORATORIO',
+            'laboratorio_id' => 1,
+            'item_padre_id' => 1,
+        ])->assertStatus(422);
+    }
 }
 

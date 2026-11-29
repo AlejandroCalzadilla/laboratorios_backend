@@ -12,31 +12,46 @@ class GestionInventarioController
 {
     public function __construct(private GestionInventarioService $service) {}
 
-    public function listarItems()
+    public function listarItems(Request $request)
     {
-        return response()->apiSuccess(['items' => $this->service->listarItems()], 'Ítems listados.');
+        $filtros = $request->only(['tipo', 'estado', 'ubicacion', 'laboratorio_id', 'solo_raiz']);
+        return response()->apiSuccess(['items' => $this->service->listarItems($filtros)], 'Ítems listados.');
     }
 
     public function crearItem(Request $request)
     {
         $v = $request->validate([
-            'codigo'      => 'required|string|max:50|unique:Item_inventario,codigo',
-            'nombre'      => 'required|string|max:150',
-            'descripcion' => 'nullable|string',
-            'foto'        => 'nullable|string|max:700000',
-            'stock'       => 'required|integer|min:0',
+            'codigo'         => 'required|string|max:50|unique:Item_inventario,codigo',
+            'nombre'         => 'required|string|max:150',
+            'descripcion'    => 'nullable|string',
+            'foto'           => 'nullable|string|max:700000',
+            'stock'          => 'required|integer|min:0',
+            'tipo'           => 'nullable|in:PC,COMPONENTE,EQUIPO_GENERAL,CONSUMIBLE',
+            'estado'         => 'nullable|in:OPERATIVO,EN_MANTENIMIENTO,DANADO,BAJA',
+            'ubicacion'      => 'nullable|in:LABORATORIO,DEPOSITO',
+            'laboratorio_id' => 'nullable|integer|exists:Laboratorio,id',
+            'item_padre_id'  => 'nullable|integer|exists:Item_inventario,id',
         ]);
-        return response()->apiSuccess(['item' => $this->service->crearItem($v)], 'Ítem registrado.', 201);
+        try {
+            return response()->apiSuccess(['item' => $this->service->crearItem($v)], 'Ítem registrado.', 201);
+        } catch (DomainException $e) {
+            return response()->apiError($e->getMessage(), null, $e->getCode() ?: 422);
+        }
     }
 
     public function actualizarItem(Request $request, int $id)
     {
         $v = $request->validate([
-            'codigo'      => ['sometimes', 'string', 'max:50', Rule::unique('Item_inventario', 'codigo')->ignore($id)],
-            'nombre'      => 'sometimes|string|max:150',
-            'descripcion' => 'sometimes|nullable|string',
-            'foto'        => 'sometimes|nullable|string|max:700000',
-            'stock'       => 'sometimes|integer|min:0',
+            'codigo'         => ['sometimes', 'string', 'max:50', Rule::unique('Item_inventario', 'codigo')->ignore($id)],
+            'nombre'         => 'sometimes|string|max:150',
+            'descripcion'    => 'sometimes|nullable|string',
+            'foto'           => 'sometimes|nullable|string|max:700000',
+            'stock'          => 'sometimes|integer|min:0',
+            'tipo'           => 'sometimes|in:PC,COMPONENTE,EQUIPO_GENERAL,CONSUMIBLE',
+            'estado'         => 'sometimes|in:OPERATIVO,EN_MANTENIMIENTO,DANADO,BAJA',
+            'ubicacion'      => 'sometimes|in:LABORATORIO,DEPOSITO',
+            'laboratorio_id' => 'sometimes|nullable|integer|exists:Laboratorio,id',
+            'item_padre_id'  => 'sometimes|nullable|integer|exists:Item_inventario,id',
         ]);
         try {
             return response()->apiSuccess(['item' => $this->service->actualizarItem($id, $v)], 'Ítem actualizado.');

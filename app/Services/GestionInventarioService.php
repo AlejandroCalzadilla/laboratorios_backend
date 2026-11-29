@@ -9,22 +9,92 @@ use DomainException;
 
 class GestionInventarioService
 {
-    public function listarItems(): array
+    public function listarItems(array $filtros = []): array
     {
-        return ItemInventario::withCount('ticketsIncidencia')
-            ->orderBy('codigo')
-            ->get()
-            ->toArray();
+        $query = ItemInventario::with([
+            'laboratorio:id,codigo,nombre',
+            'padre:id,codigo,nombre',
+            'componentes:id,codigo,nombre,descripcion,tipo,estado,stock,ubicacion,laboratorio_id,item_padre_id',
+        ])
+            ->withCount(['ticketsIncidencia', 'componentes'])
+            ->orderBy('codigo');
+
+        if (!empty($filtros['tipo'])) {
+            $query->where('tipo', strtoupper((string) $filtros['tipo']));
+        }
+        if (!empty($filtros['estado'])) {
+            $query->where('estado', strtoupper((string) $filtros['estado']));
+        }
+        if (!empty($filtros['ubicacion'])) {
+            $query->where('ubicacion', strtoupper((string) $filtros['ubicacion']));
+        }
+        if (!empty($filtros['laboratorio_id'])) {
+            $query->where('laboratorio_id', (int) $filtros['laboratorio_id']);
+        }
+        if (filter_var($filtros['solo_raiz'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->whereNull('item_padre_id');
+        }
+
+        return $query->get()->map(fn (ItemInventario $item) => [
+            'id'                       => $item->id,
+            'codigo'                   => $item->codigo,
+            'nombre'                   => $item->nombre,
+            'descripcion'              => $item->descripcion,
+            'foto'                     => $item->foto,
+            'stock'                    => (int) $item->stock,
+            'tipo'                     => $item->tipo,
+            'estado'                   => $item->estado,
+            'ubicacion'                => $item->ubicacion,
+            'laboratorio_id'           => $item->laboratorio_id,
+            'laboratorio'              => $item->laboratorio ? "{$item->laboratorio->codigo} · {$item->laboratorio->nombre}" : null,
+            'laboratorio_codigo'       => $item->laboratorio?->codigo,
+            'item_padre_id'            => $item->item_padre_id,
+            'padre'                    => $item->padre?->only(['id', 'codigo', 'nombre']),
+            'componentes'              => $item->componentes->map(fn (ItemInventario $c) => [
+                'id'             => $c->id,
+                'codigo'         => $c->codigo,
+                'nombre'         => $c->nombre,
+                'descripcion'    => $c->descripcion,
+                'tipo'           => $c->tipo,
+                'estado'         => $c->estado,
+                'stock'          => (int) $c->stock,
+                'ubicacion'      => $c->ubicacion,
+                'laboratorio_id' => $c->laboratorio_id,
+                'item_padre_id'  => $c->item_padre_id,
+            ])->values()->all(),
+            'componentes_count'        => (int) $item->componentes_count,
+            'tickets_incidencia_count' => (int) $item->tickets_incidencia_count,
+        ])->values()->all();
     }
 
     public function crearItem(array $data): ItemInventario
     {
-        return ItemInventario::create([
-            'codigo'      => $data['codigo'],
-            'nombre'      => $data['nombre'],
-            'descripcion' => $data['descripcion'] ?? null,
-            'foto'        => $data['foto'] ?? null,
-            'stock'       => (int) ($data['stock'] ?? 0),
+        $ubicacionExplicit = array_key_exists('ubicacion', $data) && $data['ubicacion'] !== null && $data['ubicacion'] !== '';
+        $ubicacion = $ubicacionExplicit
+            ? strtoupper((string) $data['ubicacion'])
+            : (!empty($data['laboratorio_id']) ? 'LABORATORIO' : 'DEPOSITO');
+
+        $payload = [
+            'codigo'         => $data['codigo'],
+            'nombre'         => $data['nombre'],
+            'descripcion'    => $data['descripcion'] ?? null,
+            'foto'           => $data['foto'] ?? null,
+            'stock'          => (int) ($data['stock'] ?? 0),
+            'tipo'           => strtoupper((string) ($data['tipo'] ?? 'EQUIPO_GENERAL')),
+            'estado'         => strtoupper((string) ($data['estado'] ?? 'OPERATIVO')),
+            'ubicacion'      => $ubicacion,
+            'laboratorio_id' => !empty($data['laboratorio_id']) ? (int) $data['laboratorio_id'] : null,
+            'item_padre_id'  => !empty($data['item_padre_id']) ? (int) $data['item_padre_id'] : null,
+        ];
+
+        $payload = $this->normalizarYValidarItem($payload, null, $ubicacionExplicit);
+
+        $item = ItemInventario::create($payload);
+
+        return $item->load([
+            'laboratorio:id,codigo,nombre',
+            'padre:id,codigo,nombre',
+            'componentes:id,codigo,nombre,descripcion,tipo,estado,stock,ubicacion,laboratorio_id,item_padre_id',
         ]);
     }
 
@@ -32,8 +102,63 @@ class GestionInventarioService
     {
         $item = ItemInventario::find($id);
         if (!$item) throw new DomainException('Ítem no encontrado.', 404);
-        $item->update($data);
-        return $item->refresh();
+
+        $ubicacionExplicit = array_key_exists('ubicacion', $data) && $data['ubicacion'] !== null && $data['ubicacion'] !== '';
+
+        $merged = [
+            'codigo'         => $data['codigo'] ?? $item->codigo,
+            'nombre'         => $data['nombre'] ?? $item->nombre,
+            'descripcion'    => array_key_exists('descripcion', $data) ? $data['descripcion'] : $item->descripcion,
+            'foto'           => array_key_exists('foto', $data) ? $data['foto'] : $item->foto,
+            'stock'          => array_key_exists('stock', $data) ? (int) $data['stock'] : $item->stock,
+            'tipo'           => strtoupper((string) ($data['tipo'] ?? $item->tipo ?? 'EQUIPO_GENERAL')),
+            'estado'         => strtoupper((string) ($data['estado'] ?? $item->estado ?? 'OPERATIVO')),
+            'ubicacion'      => strtoupper((string) ($data['ubicacion'] ?? $item->ubicacion ?? 'DEPOSITO')),
+            'laboratorio_id' => array_key_exists('laboratorio_id', $data)
+                ? (!empty($data['laboratorio_id']) ? (int) $data['laboratorio_id'] : null)
+                : $item->laboratorio_id,
+            'item_padre_id'  => array_key_exists('item_padre_id', $data)
+                ? (!empty($data['item_padre_id']) ? (int) $data['item_padre_id'] : null)
+                : $item->item_padre_id,
+        ];
+
+        $merged = $this->normalizarYValidarItem($merged, $id, $ubicacionExplicit);
+
+        $item->update($merged);
+
+        return $item->refresh()->load([
+            'laboratorio:id,codigo,nombre',
+            'padre:id,codigo,nombre',
+            'componentes:id,codigo,nombre,descripcion,tipo,estado,stock,ubicacion,laboratorio_id,item_padre_id',
+        ]);
+    }
+
+    private function normalizarYValidarItem(array $payload, ?int $selfId, bool $ubicacionExplicit): array
+    {
+        if (!empty($payload['item_padre_id'])) {
+            if ($selfId !== null && (int) $payload['item_padre_id'] === $selfId) {
+                throw new DomainException('Un ítem no puede ser componente de sí mismo.', 422);
+            }
+            if ($payload['tipo'] === 'PC') {
+                throw new DomainException('Una PC no puede asignarse como componente de otro ítem.', 422);
+            }
+            $padre = ItemInventario::find($payload['item_padre_id']);
+            if (!$padre) {
+                throw new DomainException('El ítem padre especificado no existe.', 422);
+            }
+            if ($padre->ubicacion === 'LABORATORIO' && (!$ubicacionExplicit || $payload['ubicacion'] !== 'DEPOSITO')) {
+                $payload['ubicacion'] = 'LABORATORIO';
+                $payload['laboratorio_id'] = $padre->laboratorio_id;
+            }
+        }
+
+        if ($payload['ubicacion'] === 'DEPOSITO') {
+            $payload['laboratorio_id'] = null;
+        } elseif ($payload['ubicacion'] === 'LABORATORIO' && empty($payload['laboratorio_id'])) {
+            throw new DomainException('Debe seleccionar un laboratorio cuando la ubicación es LABORATORIO.', 422);
+        }
+
+        return $payload;
     }
 
     public function eliminarItem(int $id): void
