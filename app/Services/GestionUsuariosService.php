@@ -308,35 +308,52 @@ class GestionUsuariosService
 
     private function extraerFlagsRoles(array $data, ?Usuario $actual = null): array
     {
-        $flags = [
-            'is_decano'     => (bool) ($data['is_decano'] ?? $actual?->is_decano ?? false),
-            'is_director'   => (bool) ($data['is_director'] ?? $actual?->is_director ?? false),
-            'is_encargado'  => (bool) ($data['is_encargado'] ?? $actual?->is_encargado ?? false),
-            'is_docente'    => (bool) ($data['is_docente'] ?? $actual?->is_docente ?? false),
-            'is_auxiliar'   => (bool) ($data['is_auxiliar'] ?? $actual?->is_auxiliar ?? false),
-            'is_estudiante' => (bool) ($data['is_estudiante'] ?? $actual?->is_estudiante ?? false),
+        $claves = [
+            'is_decano',
+            'is_director',
+            'is_encargado',
+            'is_docente',
+            'is_auxiliar',
+            'is_estudiante',
         ];
+        $flags = array_fill_keys($claves, false);
 
         if (!empty($data['roles']) && is_array($data['roles'])) {
-            $flags = [
-                'is_decano'     => false,
-                'is_director'   => false,
-                'is_encargado'  => false,
-                'is_docente'    => false,
-                'is_auxiliar'   => false,
-                'is_estudiante' => false,
+            $mapaNombres = [
+                'decano'        => 'is_decano',
+                'director'      => 'is_director',
+                'encargado'     => 'is_encargado',
+                'docente'       => 'is_docente',
+                'auxiliar'      => 'is_auxiliar',
+                'estudiante'    => 'is_estudiante',
+                'universitario' => 'is_estudiante',
             ];
             foreach ($data['roles'] as $rolItem) {
                 $nombre = strtolower(trim(is_array($rolItem) ? ($rolItem['nombre'] ?? '') : (string) $rolItem));
-                if ($nombre === 'decano') $flags['is_decano'] = true;
-                elseif ($nombre === 'director') $flags['is_director'] = true;
-                elseif ($nombre === 'encargado') $flags['is_encargado'] = true;
-                elseif ($nombre === 'docente') $flags['is_docente'] = true;
-                elseif ($nombre === 'auxiliar') $flags['is_auxiliar'] = true;
-                elseif ($nombre === 'estudiante' || $nombre === 'universitario') $flags['is_estudiante'] = true;
+                if (isset($mapaNombres[$nombre])) {
+                    $flags[$mapaNombres[$nombre]] = true;
+                    return $flags;
+                }
             }
         }
 
+        foreach ($claves as $clave) {
+            if (!empty($data[$clave])) {
+                $flags[$clave] = true;
+                return $flags;
+            }
+        }
+
+        if ($actual) {
+            foreach ($claves as $clave) {
+                if (!array_key_exists($clave, $data) && $actual->{$clave}) {
+                    $flags[$clave] = true;
+                    return $flags;
+                }
+            }
+        }
+
+        $flags['is_estudiante'] = true;
         return $flags;
     }
 

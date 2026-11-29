@@ -32,6 +32,14 @@ class ConvocatoriaController
     public function store(Request $request)
     {
         try {
+            if (Convocatoria::where('estado', 'VIGENTE')->exists()) {
+                return response()->apiError(
+                    'Ya existe una convocatoria vigente activa. Debes cerrarla o eliminarla antes de crear una nueva.',
+                    null,
+                    409
+                );
+            }
+
             $data = $request->validate([
                 'titulo'             => 'required|string|max:200',
                 'descripcion'        => 'required|string',
@@ -46,6 +54,15 @@ class ConvocatoriaController
                 'creado_por_ci'      => 'nullable|string|exists:Usuario,ci',
             ]);
 
+            $estadoNuevo = strtoupper((string) ($data['estado'] ?? 'VIGENTE'));
+            if ($estadoNuevo === 'VIGENTE' && Convocatoria::where('estado', 'VIGENTE')->exists()) {
+                return response()->apiError(
+                    'Ya existe una convocatoria vigente activa. Debes cerrarla o eliminarla antes de crear una nueva.',
+                    null,
+                    409
+                );
+            }
+
             $conv = Convocatoria::create([
                 'titulo'             => $data['titulo'],
                 'descripcion'        => $data['descripcion'],
@@ -55,7 +72,7 @@ class ConvocatoriaController
                 'fecha_cierre'       => $data['fecha_cierre'],
                 'fecha_examen'       => $data['fecha_examen'] ?? null,
                 'lugar_presentacion' => $data['lugar_presentacion'] ?? null,
-                'estado'             => $data['estado'] ?? 'VIGENTE',
+                'estado'             => $estadoNuevo,
                 'periodo_id'         => $data['periodo_id'] ?? null,
                 'creado_por_ci'      => $data['creado_por_ci'] ?? $request->header('X-Usuario-Ci') ?? $request->header('X-Usuario-Id'),
             ]);
@@ -89,6 +106,18 @@ class ConvocatoriaController
                 'estado'             => 'sometimes|in:VIGENTE,CERRADA,BORRADOR',
                 'periodo_id'         => 'sometimes|nullable|integer|exists:Periodo,id',
             ]);
+
+            if (
+                isset($data['estado']) &&
+                strtoupper((string) $data['estado']) === 'VIGENTE' &&
+                Convocatoria::where('estado', 'VIGENTE')->where('id', '!=', $id)->exists()
+            ) {
+                return response()->apiError(
+                    'Ya existe otra convocatoria vigente activa. Debes cerrarla antes de activar esta.',
+                    null,
+                    409
+                );
+            }
 
             $conv->update($data);
             $conv->load(['periodo', 'creador']);

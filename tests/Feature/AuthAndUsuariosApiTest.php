@@ -70,7 +70,20 @@ class AuthAndUsuariosApiTest extends TestCase
             ]);
         $mod->assertStatus(200)
             ->assertJsonPath('data.usuario.nombres', 'Ana María')
-            ->assertJsonPath('data.usuario.prioridad', 3);
+            ->assertJsonPath('data.usuario.prioridad', 3)
+            ->assertJsonPath('data.usuario.is_director', true)
+            ->assertJsonPath('data.usuario.is_docente', false);
+        $this->assertCount(1, $mod->json('data.usuario.roles'));
+
+        // Estudiante no puede crear usuarios (403)
+        $this->withHeaders(['X-Usuario-Ci' => '1000007'])
+            ->postJson('/api/usuarios', [
+                'ci' => '9988777',
+                'nombres' => 'Bloqueado',
+                'apellidos' => 'Test',
+                'email' => 'bloq@uagrm.edu.bo',
+                'password' => '12345678',
+            ])->assertStatus(403);
 
         $listado = $this->getJson('/api/usuarios');
         $listado->assertStatus(200)->assertJsonPath('success', true);

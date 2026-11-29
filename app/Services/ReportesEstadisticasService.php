@@ -57,24 +57,81 @@ class ReportesEstadisticasService
             ->orderByDesc('prioridad')
             ->get();
 
+        $detalle = DB::table('Reserva AS r')
+            ->join('Laboratorio AS l', 'l.id', '=', 'r.laboratorio_id')
+            ->join('Usuario AS u', 'u.ci', '=', 'r.solicitante_ci')
+            ->whereBetween('r.fecha_reserva', [$desde, $hasta])
+            ->orderByDesc('r.fecha_reserva')
+            ->orderBy('r.hora_inicio')
+            ->limit(200)
+            ->select(
+                'r.id', 'r.fecha_reserva', 'r.hora_inicio', 'r.hora_fin', 'r.estado', 'r.prioridad', 'r.motivo',
+                'l.codigo AS laboratorio_codigo', 'l.nombre AS laboratorio_nombre',
+                DB::raw("TRIM(u.nombres || ' ' || u.apellidos) AS solicitante")
+            )
+            ->get();
+
         return [
             'por_estado'      => $porEstado,
             'por_laboratorio' => $porLaboratorio,
             'por_prioridad'   => $porPrioridad,
+            'detalle'         => $detalle,
         ];
     }
 
     public function reporteInventario(): array
     {
-        $items = DB::table('Item_inventario')
-            ->select('id', 'codigo', 'nombre', 'stock')
-            ->orderBy('nombre')
+        $items = DB::table('Item_inventario AS i')
+            ->leftJoin('Laboratorio AS l', 'l.id', '=', 'i.laboratorio_id')
+            ->select(
+                'i.id', 'i.codigo', 'i.nombre', 'i.stock', 'i.tipo', 'i.estado', 'i.ubicacion',
+                'l.codigo AS laboratorio_codigo', 'l.nombre AS laboratorio_nombre'
+            )
+            ->orderBy('i.codigo')
+            ->get();
+
+        $porTipo = DB::table('Item_inventario')
+            ->select('tipo', DB::raw('COUNT(*) AS total'))
+            ->groupBy('tipo')
+            ->orderByDesc('total')
+            ->get();
+
+        $porEstado = DB::table('Item_inventario')
+            ->select('estado', DB::raw('COUNT(*) AS total'))
+            ->groupBy('estado')
+            ->orderByDesc('total')
+            ->get();
+
+        $porUbicacion = DB::table('Item_inventario')
+            ->select('ubicacion', DB::raw('COUNT(*) AS total'))
+            ->groupBy('ubicacion')
+            ->get();
+
+        $pcsPorLaboratorio = DB::table('Item_inventario AS i')
+            ->join('Laboratorio AS l', 'l.id', '=', 'i.laboratorio_id')
+            ->where('i.tipo', 'PC')
+            ->groupBy('l.id', 'l.codigo', 'l.nombre')
+            ->orderBy('l.id')
+            ->select(
+                'l.id AS laboratorio_id',
+                'l.codigo AS laboratorio_codigo',
+                'l.nombre AS laboratorio',
+                DB::raw('COUNT(*) AS total'),
+                DB::raw("COUNT(*) FILTER (WHERE i.estado = 'OPERATIVO') AS operativas"),
+                DB::raw("COUNT(*) FILTER (WHERE i.estado = 'EN_MANTENIMIENTO') AS mantenimiento"),
+                DB::raw("COUNT(*) FILTER (WHERE i.estado = 'DANADO') AS danadas")
+            )
             ->get();
 
         return [
-            'total_items' => $items->count(),
-            'stock_total' => $items->sum('stock'),
-            'items'       => $items,
+            'total_items'         => $items->count(),
+            'stock_total'         => $items->sum('stock'),
+            'total_pcs'           => $items->where('tipo', 'PC')->count(),
+            'por_tipo'            => $porTipo,
+            'por_estado'          => $porEstado,
+            'por_ubicacion'       => $porUbicacion,
+            'pcs_por_laboratorio' => $pcsPorLaboratorio,
+            'items'               => $items,
         ];
     }
 
@@ -90,9 +147,22 @@ class ReportesEstadisticasService
             ->groupBy('prioridad')
             ->get();
 
+        $porLaboratorio = DB::table('Ticket_incidencia AS t')
+            ->leftJoin('Laboratorio AS l', 'l.id', '=', 't.laboratorio_id')
+            ->select(DB::raw("COALESCE(l.codigo || ' · ' || l.nombre, 'General / Sin sala') AS laboratorio"), DB::raw('COUNT(*) AS total'))
+            ->groupBy('l.codigo', 'l.nombre')
+            ->orderByDesc('total')
+            ->get();
+
+        $total = (int) $porEstado->sum('total');
+        $resueltos = (int) ($porEstado->firstWhere('estado', 'RESUELTO')->total ?? 0);
+
         return [
-            'por_estado'    => $porEstado,
-            'por_prioridad' => $porPrioridad,
+            'por_estado'      => $porEstado,
+            'por_prioridad'   => $porPrioridad,
+            'por_laboratorio' => $porLaboratorio,
+            'total_tickets'   => $total,
+            'tasa_resolucion' => $total > 0 ? round(($resueltos / $total) * 100, 1) : 100.0,
         ];
     }
 
@@ -104,7 +174,25 @@ class ReportesEstadisticasService
             ->groupBy('estado')
             ->get();
 
-        return ['por_estado' => $porEstado];
+        $porAuxiliar = DB::table('Asistencia_auxiliar AS a')
+            ->join('Usuario AS u', 'u.ci', '=', 'a.auxiliar_ci')
+            ->whereBetween('a.fecha', [$desde, $hasta])
+            ->groupBy('a.auxiliar_ci', 'u.nombres', 'u.apellidos')
+            ->orderByDesc(DB::raw('COUNT(*)'))
+            ->select(
+                'a.auxiliar_ci',
+                DB::raw("TRIM(u.nombres || ' ' || u.apellidos) AS auxiliar"),
+                DB::raw('COUNT(*) AS total'),
+                DB::raw("COUNT(*) FILTER (WHERE a.estado = 'PRESENTE') AS presentes"),
+                DB::raw("COUNT(*) FILTER (WHERE a.estado = 'RETRASO') AS retrasos"),
+                DB::raw("COUNT(*) FILTER (WHERE a.estado = 'AUSENTE') AS ausentes")
+            )
+            ->get();
+
+        return [
+            'por_estado'   => $porEstado,
+            'por_auxiliar' => $porAuxiliar,
+        ];
     }
 
     public function reporteAccesos(string $desde, string $hasta): array

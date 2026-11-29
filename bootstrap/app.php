@@ -12,7 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // No necesitas excepciones CSRF porque las peticiones irán a /api
+        $middleware->alias([
+            'rol' => \App\Http\Middleware\VerificarRol::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // ...

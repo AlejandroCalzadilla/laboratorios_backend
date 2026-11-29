@@ -371,6 +371,10 @@ CREATE TABLE "public"."Convocatoria" (
     CONSTRAINT chk_convocatoria_fechas CHECK ("fecha_cierre" >= "fecha_inicio")
 );
 
+CREATE UNIQUE INDEX idx_convocatoria_unica_vigente
+    ON "public"."Convocatoria" ("estado")
+    WHERE ("estado" = 'VIGENTE');
+
 -- ==============================================================================
 -- 3. TABLAS AUXILIARES DE AUDITORÍA Y VISITAS (WEB LARAVEL)
 -- ==============================================================================

@@ -51,7 +51,12 @@ class ControlAsistenciaService
         $auxiliarCi = (string) $data['auxiliar_ci'];
         $fecha = $data['fecha'] ?? now()->toDateString();
 
+        $existente = AsistenciaAuxiliar::where('auxiliar_ci', $auxiliarCi)
+            ->where('fecha', $fecha)
+            ->first();
+
         $horaEntrada = $estado === 'AUSENTE' ? null : ($data['hora_entrada'] ?? now()->format('H:i:s'));
+        $horaSalida = $estado === 'AUSENTE' ? null : ($data['hora_salida'] ?? $existente?->hora_salida);
         $lat = $estado === 'AUSENTE' ? null : ($data['lat'] ?? -17.776500);
         $long = $estado === 'AUSENTE' ? null : ($data['long'] ?? -63.195100);
 
@@ -59,7 +64,7 @@ class ControlAsistenciaService
             ['auxiliar_ci' => $auxiliarCi, 'fecha' => $fecha],
             [
                 'hora_entrada' => $horaEntrada,
-                'hora_salida'  => $data['hora_salida'] ?? null,
+                'hora_salida'  => $horaSalida,
                 'lat'          => $lat,
                 'long'         => $long,
                 'estado'       => $estado,
@@ -81,7 +86,10 @@ class ControlAsistenciaService
             throw new DomainException('No existe un registro de entrada previo para esa fecha.', 404);
         }
 
-        $reg->update(['hora_salida' => now()->format('H:i:s')]);
+        $ahora = now()->format('H:i:s');
+        $horaSalida = $ahora < (string) $reg->hora_entrada ? (string) $reg->hora_entrada : $ahora;
+
+        $reg->update(['hora_salida' => $horaSalida]);
         $reg->load('auxiliar');
         return $this->formatear($reg);
     }
@@ -122,15 +130,17 @@ class ControlAsistenciaService
         }
 
         $token = Str::random(24);
+        $ttl = 120;
         Cache::put("qr_token_{$token}", [
             'sesion' => $sesion,
             'fecha'  => $estado['fecha'],
-        ], now()->addSeconds(30));
+        ], now()->addSeconds($ttl));
 
         return [
-            'sesion'     => $sesion,
-            'token'      => $token,
-            'expira_en'  => 30,
+            'sesion'      => $sesion,
+            'token'       => $token,
+            'expira_en'   => $ttl,
+            'generado_en' => now()->toIso8601String(),
         ];
     }
 
@@ -146,6 +156,10 @@ class ControlAsistenciaService
 
     public function escanear(string $token, string $auxiliarCi, ?float $lat = null, ?float $long = null): array
     {
+        if ($auxiliarCi === '' || !Usuario::where('ci', $auxiliarCi)->exists()) {
+            throw new DomainException('No se pudo identificar al auxiliar que escanea el QR.', 401);
+        }
+
         $info = Cache::get("qr_token_{$token}");
         if (!$info) {
             throw new DomainException('El código QR ha expirado o es inválido.', 422);

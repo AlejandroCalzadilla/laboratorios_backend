@@ -18,7 +18,7 @@ class ReportesEstadisticasController
     private function rango(Request $request): array
     {
         $desde = $request->query('desde') ?: Carbon::today()->subDays(30)->toDateString();
-        $hasta = $request->query('hasta') ?: Carbon::today()->toDateString();
+        $hasta = $request->query('hasta') ?: Carbon::today()->addDays(30)->toDateString();
         return [$desde, $hasta];
     }
 
@@ -155,5 +155,123 @@ class ReportesEstadisticasController
     {
         Bitacora::where('id', $id)->delete();
         return response()->apiSuccess(null, 'Registro de bitácora eliminado');
+    }
+
+    public function exportar(Request $request, string $tipo)
+    {
+        [$desde, $hasta] = $this->rango($request);
+        $formato = strtolower((string) $request->query('formato', 'csv'));
+
+        [$titulo, $columnas, $filas] = $this->armarTablaExportacion($tipo, $desde, $hasta);
+
+        if ($formato === 'excel' || $formato === 'xls') {
+            $html = "<html><head><meta charset=\"UTF-8\"></head><body>"
+                . "<h2>LabFICCT · {$titulo}</h2>"
+                . "<p>Rango: {$desde} al {$hasta}</p>"
+                . '<table border="1" cellspacing="0" cellpadding="6"><thead><tr>'
+                . implode('', array_map(fn ($c) => "<th style=\"background:#eef2ff;font-weight:bold;\">" . htmlspecialchars($c) . '</th>', $columnas))
+                . '</tr></thead><tbody>'
+                . implode('', array_map(
+                    fn ($f) => '<tr>' . implode('', array_map(fn ($v) => '<td>' . htmlspecialchars((string) $v) . '</td>', $f)) . '</tr>',
+                    $filas
+                ))
+                . '</tbody></table></body></html>';
+
+            return response($html, 200, [
+                'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+                'Content-Disposition' => "attachment; filename=\"reporte_{$tipo}.xls\"",
+            ]);
+        }
+
+        $out = fopen('php://temp', 'r+');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, $columnas);
+        foreach ($filas as $fila) {
+            fputcsv($out, $fila);
+        }
+        rewind($out);
+        $csv = stream_get_contents($out);
+        fclose($out);
+
+        return response($csv, 200, [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"reporte_{$tipo}.csv\"",
+        ]);
+    }
+
+    private function armarTablaExportacion(string $tipo, string $desde, string $hasta): array
+    {
+        return match ($tipo) {
+            'reservas' => [
+                'Reporte de Reservas',
+                ['ID', 'Fecha', 'Inicio', 'Fin', 'Laboratorio', 'Solicitante', 'Prioridad', 'Estado', 'Motivo'],
+                collect($this->service->reporteReservas($desde, $hasta)['detalle'])->map(fn ($r) => [
+                    $r->id,
+                    $r->fecha_reserva,
+                    substr((string) $r->hora_inicio, 0, 5),
+                    substr((string) $r->hora_fin, 0, 5),
+                    "{$r->laboratorio_codigo} · {$r->laboratorio_nombre}",
+                    $r->solicitante,
+                    "Nivel {$r->prioridad}",
+                    $r->estado,
+                    $r->motivo,
+                ])->all(),
+            ],
+            'inventario' => [
+                'Reporte de Inventario',
+                ['Código', 'Nombre', 'Tipo', 'Estado', 'Ubicación', 'Laboratorio', 'Stock'],
+                collect($this->service->reporteInventario()['items'])->map(fn ($i) => [
+                    $i->codigo,
+                    $i->nombre,
+                    $i->tipo,
+                    $i->estado,
+                    $i->ubicacion,
+                    $i->laboratorio_codigo ?? 'Depósito',
+                    $i->stock,
+                ])->all(),
+            ],
+            'tickets' => [
+                'Reporte de Incidencias',
+                ['ID', 'Fecha', 'Asunto', 'Laboratorio / Ítem', 'Prioridad', 'Estado', 'Solución'],
+                DB::table('Ticket_incidencia AS t')
+                    ->leftJoin('Laboratorio AS l', 'l.id', '=', 't.laboratorio_id')
+                    ->leftJoin('Item_inventario AS i', 'i.id', '=', 't.item_inventario_id')
+                    ->orderByDesc('t.fecha_incidencia')
+                    ->get()
+                    ->map(fn ($t) => [
+                        $t->id,
+                        $t->fecha_incidencia,
+                        $t->asunto,
+                        trim(($t->codigo ?? '') . ' ' . ($t->nombre ?? '')) ?: 'General',
+                        $t->prioridad,
+                        $t->estado,
+                        $t->solucion_aplicada ?? 'Pendiente',
+                    ])->all(),
+            ],
+            'asistencia' => [
+                'Reporte de Asistencia de Auxiliares',
+                ['Auxiliar', 'CI', 'Total Registros', 'Presentes', 'Retrasos', 'Ausentes'],
+                collect($this->service->reporteAsistencia($desde, $hasta)['por_auxiliar'])->map(fn ($a) => [
+                    $a->auxiliar,
+                    $a->auxiliar_ci,
+                    $a->total,
+                    $a->presentes,
+                    $a->retrasos,
+                    $a->ausentes,
+                ])->all(),
+            ],
+            default => [
+                'Reporte de Accesos y Bitácora',
+                ['Fecha', 'Hora', 'Usuario', 'CI', 'Evento', 'IP'],
+                collect($this->service->reporteAccesos($desde, $hasta)['bitacora'])->map(fn ($b) => [
+                    $b->fecha,
+                    $b->hora,
+                    trim("{$b->nombres} {$b->apellidos}"),
+                    $b->usuario_ci ?? 'Sistema',
+                    $b->tipo_evento,
+                    $b->direccion_ip,
+                ])->all(),
+            ],
+        };
     }
 }

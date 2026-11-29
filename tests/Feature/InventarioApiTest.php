@@ -12,85 +12,104 @@ class InventarioApiTest extends TestCase
     public function test_eliminar_item_con_tickets_asociados_retorna_409_y_item_libre_200(): void
     {
         // Ítem 1 tiene ticket asociado en seeder.sql -> 409 Conflict
-        $conflict = $this->deleteJson('/api/inventario/items/1');
+        $conflict = $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->deleteJson('/api/inventario/items/1');
         $conflict->assertStatus(409)->assertJsonPath('success', false);
 
         // Ítem inexistente -> 404 Not Found
-        $notFound = $this->deleteJson('/api/inventario/items/999999');
+        $notFound = $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->deleteJson('/api/inventario/items/999999');
         $notFound->assertStatus(404)->assertJsonPath('success', false);
 
         // Crear ítem sin tickets y eliminarlo correctamente
-        $creado = $this->postJson('/api/inventario/items', [
-            'codigo' => 'TEST-EQ-99',
-            'nombre' => 'Teclado USB Logitech',
-            'descripcion' => 'Repuesto prueba',
-            'stock' => 5,
-        ]);
+        $creado = $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->postJson('/api/inventario/items', [
+                'codigo' => 'TEST-EQ-99',
+                'nombre' => 'Teclado USB Logitech',
+                'descripcion' => 'Repuesto prueba',
+                'stock' => 5,
+            ]);
         $creado->assertStatus(201)->assertJsonPath('data.item.codigo', 'TEST-EQ-99');
 
         $id = $creado->json('data.item.id');
-        $this->deleteJson("/api/inventario/items/{$id}")->assertStatus(200);
+        $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->deleteJson("/api/inventario/items/{$id}")->assertStatus(200);
     }
 
-    public function test_crud_tickets_y_objetos_perdidos(): void
+    public function test_crud_tickets_y_objetos_perdidos_y_rbac_decano(): void
     {
-        $ticket = $this->postJson('/api/inventario/tickets', [
-            'asunto' => 'Mouse dañado en PC-05',
-            'descripcion' => 'Botón izquierdo no responde',
-            'prioridad' => 'MEDIA',
-            'laboratorio_id' => 1,
-            'item_inventario_id' => 1,
-            'usuario_reporta_ci' => '1000005',
-        ]);
+        $ticket = $this->withHeaders(['X-Usuario-Ci' => '1000004'])
+            ->postJson('/api/inventario/tickets', [
+                'asunto' => 'Mouse dañado en PC-05',
+                'descripcion' => 'Botón izquierdo no responde',
+                'prioridad' => 'MEDIA',
+                'laboratorio_id' => 1,
+                'item_inventario_id' => 1,
+                'usuario_reporta_ci' => '1000004',
+            ]);
         $ticket->assertStatus(201);
         $ticketId = $ticket->json('data.ticket.id');
 
-        $this->putJson("/api/inventario/tickets/{$ticketId}", [
-            'estado' => 'RESUELTO',
-            'solucion_aplicada' => 'Mouse reemplazado',
-            'usuario_atiende_ci' => '1000003',
-        ])->assertStatus(200)->assertJsonPath('data.ticket.estado', 'RESUELTO');
+        // Decano NO debe poder resolver tickets (403)
+        $this->withHeaders(['X-Usuario-Ci' => '1000001'])
+            ->putJson("/api/inventario/tickets/{$ticketId}", [
+                'estado' => 'RESUELTO',
+                'solucion_aplicada' => 'Intento Decano',
+                'usuario_atiende_ci' => '1000001',
+            ])->assertStatus(403);
 
-        $obj = $this->postJson('/api/inventario/objetos-perdidos', [
-            'nombre' => 'Cuaderno de apuntes',
-            'descripcion_objeto' => 'Tapa azul',
-            'laboratorio_id' => 1,
-            'usuario_registra_ci' => '1000005',
-        ]);
+        // Encargado / Auxiliar SÍ puede resolver tickets (200)
+        $this->withHeaders(['X-Usuario-Ci' => '1000005'])
+            ->putJson("/api/inventario/tickets/{$ticketId}", [
+                'estado' => 'RESUELTO',
+                'solucion_aplicada' => 'Mouse reemplazado',
+                'usuario_atiende_ci' => '1000005',
+            ])->assertStatus(200)->assertJsonPath('data.ticket.estado', 'RESUELTO');
+
+        $obj = $this->withHeaders(['X-Usuario-Ci' => '1000005'])
+            ->postJson('/api/inventario/objetos-perdidos', [
+                'nombre' => 'Cuaderno de apuntes',
+                'descripcion_objeto' => 'Tapa azul',
+                'laboratorio_id' => 1,
+                'usuario_registra_ci' => '1000005',
+            ]);
         $obj->assertStatus(201);
         $objId = $obj->json('data.objeto.id');
 
-        $this->putJson("/api/inventario/objetos-perdidos/{$objId}", [
-            'usuario_entrega_ci' => '1000003',
-            'nombre_reclamador' => 'Alejandra Paz',
-            'codigo_reclamador' => '1000007',
-        ])->assertStatus(200);
+        $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->putJson("/api/inventario/objetos-perdidos/{$objId}", [
+                'usuario_entrega_ci' => '1000003',
+                'nombre_reclamador' => 'Alejandra Paz',
+                'codigo_reclamador' => '1000007',
+            ])->assertStatus(200);
     }
 
     public function test_composite_pc_con_componentes_y_filtros(): void
     {
-        $pcRes = $this->postJson('/api/inventario/items', [
-            'codigo' => 'TEST-PC-41',
-            'nombre' => 'PC Prueba Lab 41',
-            'descripcion' => 'i7 16GB',
-            'stock' => 1,
-            'tipo' => 'PC',
-            'estado' => 'OPERATIVO',
-            'ubicacion' => 'LABORATORIO',
-            'laboratorio_id' => 1,
-        ]);
+        $pcRes = $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->postJson('/api/inventario/items', [
+                'codigo' => 'TEST-PC-41',
+                'nombre' => 'PC Prueba Lab 41',
+                'descripcion' => 'i7 16GB',
+                'stock' => 1,
+                'tipo' => 'PC',
+                'estado' => 'OPERATIVO',
+                'ubicacion' => 'LABORATORIO',
+                'laboratorio_id' => 1,
+            ]);
         $pcRes->assertStatus(201)->assertJsonPath('data.item.tipo', 'PC');
         $pcId = $pcRes->json('data.item.id');
 
-        $compRes = $this->postJson('/api/inventario/items', [
-            'codigo' => 'TEST-MON-41',
-            'nombre' => 'Monitor Prueba 24',
-            'stock' => 1,
-            'tipo' => 'COMPONENTE',
-            'ubicacion' => 'LABORATORIO',
-            'laboratorio_id' => 1,
-            'item_padre_id' => $pcId,
-        ]);
+        $compRes = $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->postJson('/api/inventario/items', [
+                'codigo' => 'TEST-MON-41',
+                'nombre' => 'Monitor Prueba 24',
+                'stock' => 1,
+                'tipo' => 'COMPONENTE',
+                'ubicacion' => 'LABORATORIO',
+                'laboratorio_id' => 1,
+                'item_padre_id' => $pcId,
+            ]);
         $compRes->assertStatus(201)->assertJsonPath('data.item.item_padre_id', $pcId);
 
         $list = $this->getJson('/api/inventario/items?tipo=PC&laboratorio_id=1');
@@ -106,22 +125,24 @@ class InventarioApiTest extends TestCase
 
     public function test_rechaza_ubicacion_laboratorio_sin_lab_y_pc_con_padre(): void
     {
-        $this->postJson('/api/inventario/items', [
-            'codigo' => 'TEST-INV-LOC',
-            'nombre' => 'Sin Lab',
-            'stock' => 1,
-            'ubicacion' => 'LABORATORIO',
-        ])->assertStatus(422);
+        $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->postJson('/api/inventario/items', [
+                'codigo' => 'TEST-INV-LOC',
+                'nombre' => 'Sin Lab',
+                'stock' => 1,
+                'ubicacion' => 'LABORATORIO',
+            ])->assertStatus(422);
 
-        $this->postJson('/api/inventario/items', [
-            'codigo' => 'TEST-INV-PC',
-            'nombre' => 'PC con padre',
-            'stock' => 1,
-            'tipo' => 'PC',
-            'ubicacion' => 'LABORATORIO',
-            'laboratorio_id' => 1,
-            'item_padre_id' => 1,
-        ])->assertStatus(422);
+        $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->postJson('/api/inventario/items', [
+                'codigo' => 'TEST-INV-PC',
+                'nombre' => 'PC con padre',
+                'stock' => 1,
+                'tipo' => 'PC',
+                'ubicacion' => 'LABORATORIO',
+                'laboratorio_id' => 1,
+                'item_padre_id' => 1,
+            ])->assertStatus(422);
     }
 }
 

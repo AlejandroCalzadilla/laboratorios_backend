@@ -39,14 +39,40 @@ class OperacionModulosApiTest extends TestCase
         $this->getJson('/api/grupos')->assertStatus(200);
 
         $this->getJson('/api/reportes/dashboard')->assertStatus(200);
-        $this->getJson('/api/reportes/reservas')->assertStatus(200);
-        $this->getJson('/api/reportes/inventario')->assertStatus(200);
-        $this->getJson('/api/reportes/tickets')->assertStatus(200);
-        $this->getJson('/api/reportes/asistencia')->assertStatus(200);
-        $this->getJson('/api/reportes/accesos')->assertStatus(200);
+        $this->withHeaders(['X-Usuario-Ci' => '1000001'])->getJson('/api/reportes/reservas')->assertStatus(200);
+        $this->withHeaders(['X-Usuario-Ci' => '1000001'])->getJson('/api/reportes/inventario')->assertStatus(200);
+        $this->withHeaders(['X-Usuario-Ci' => '1000001'])->getJson('/api/reportes/tickets')->assertStatus(200);
+        $this->withHeaders(['X-Usuario-Ci' => '1000001'])->getJson('/api/reportes/asistencia')->assertStatus(200);
+        $this->withHeaders(['X-Usuario-Ci' => '1000001'])->getJson('/api/reportes/accesos')->assertStatus(200);
+
+        $excel = $this->withHeaders(['X-Usuario-Ci' => '1000001'])
+            ->get('/api/reportes/exportar/inventario?formato=excel');
+        $excel->assertStatus(200);
+        $this->assertStringContainsString('application/vnd.ms-excel', (string) $excel->headers->get('content-type'));
 
         $this->withHeaders(['X-Usuario-Ci' => '1000001'])
             ->getJson('/api/bitacora')
+            ->assertStatus(200);
+
+        // Flujo completo de Toma QR: Encargado inicia y genera QR -> Auxiliar escanea -> Encargado pausa
+        $toma = $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->postJson('/api/asistencia/toma', ['sesion' => 'general', 'activa' => true]);
+        $toma->assertStatus(200);
+        $sesion = $toma->json('data.sesion');
+
+        $qr = $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->getJson("/api/asistencia/toma/{$sesion}/qr");
+        $qr->assertStatus(200);
+        $token = $qr->json('data.token');
+        $this->assertNotEmpty($token);
+
+        $this->withHeaders(['X-Usuario-Ci' => '1000005'])
+            ->postJson('/api/asistencia/escanear', ['token' => $token])
+            ->assertStatus(200)
+            ->assertJsonPath('data.auxiliar_ci', '1000005');
+
+        $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->postJson("/api/asistencia/toma/{$sesion}/pausar")
             ->assertStatus(200);
     }
 }

@@ -40,8 +40,7 @@ API RESTful para la gestión integral de laboratorios académicos de la FICCT (U
    ```bash
    psql -h 127.0.0.1 -U postgres -d labs -v ON_ERROR_STOP=1 \
      -f database/sql/script.sql \
-     -f database/sql/seeder.sql \
-     -f database/sql/seeds_ficct_2_2026.sql
+     -f database/sql/seeder.sql
    ```
 
 4. Iniciar servidor de desarrollo:
