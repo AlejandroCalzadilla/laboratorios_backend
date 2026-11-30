@@ -85,9 +85,16 @@ class ConfiguracionSemestralService
 
     public function crear_periodo(array $data): Periodo
     {
+        $gestion = (int) $data['gestion'];
+        $semestre = (int) $data['semestre'];
+
+        if (Periodo::where('gestion', $gestion)->where('semestre', $semestre)->exists()) {
+            throw new DomainException('Ya existe un período registrado para esa gestión y semestre.', 409);
+        }
+
         return Periodo::create([
-            'gestion'            => (int) $data['gestion'],
-            'semestre'           => (int) $data['semestre'],
+            'gestion'            => $gestion,
+            'semestre'           => $semestre,
             'fecha_apertura'     => $data['fecha_apertura'],
             'fecha_finalizacion' => $data['fecha_finalizacion'],
             'activo'             => $data['activo'] ?? $data['estado'] ?? true,
@@ -101,6 +108,13 @@ class ConfiguracionSemestralService
         if (array_key_exists('estado', $data) && !array_key_exists('activo', $data)) {
             $data['activo'] = (bool) $data['estado'];
         }
+
+        $nuevaGestion = array_key_exists('gestion', $data) ? (int) $data['gestion'] : (int) $p->gestion;
+        $nuevoSemestre = array_key_exists('semestre', $data) ? (int) $data['semestre'] : (int) $p->semestre;
+        if (Periodo::where('gestion', $nuevaGestion)->where('semestre', $nuevoSemestre)->where('id', '!=', $id)->exists()) {
+            throw new DomainException('Ya existe un período registrado para esa gestión y semestre.', 409);
+        }
+
         $p->update($data);
         return $p->refresh();
     }

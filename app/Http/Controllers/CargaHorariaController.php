@@ -76,6 +76,26 @@ class CargaHorariaController
         }
     }
 
+    public function desactivar_laboratorio(int $id)
+    {
+        try {
+            $lab = $this->cargaHorariaService->desactivar_laboratorio($id);
+            return response()->apiSuccess(['laboratorio' => $lab], 'Laboratorio desactivado.');
+        } catch (DomainException $e) {
+            return response()->apiError($e->getMessage(), null, $e->getCode() ?: 404);
+        }
+    }
+
+    public function activar_laboratorio(int $id)
+    {
+        try {
+            $lab = $this->cargaHorariaService->activar_laboratorio($id);
+            return response()->apiSuccess(['laboratorio' => $lab], 'Laboratorio activado.');
+        } catch (DomainException $e) {
+            return response()->apiError($e->getMessage(), null, $e->getCode() ?: 404);
+        }
+    }
+
     public function listar_horarios(Request $request)
     {
         return response()->apiSuccess([

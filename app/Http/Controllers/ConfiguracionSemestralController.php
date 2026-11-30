@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\ConfiguracionSemestralService;
 use DomainException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -119,6 +120,11 @@ class ConfiguracionSemestralController
             return response()->apiSuccess(['periodo' => $this->service->crear_periodo($v)], 'Periodo creado.', 201);
         } catch (ValidationException $e) {
             return response()->apiError('Datos inválidos.', $e->errors(), 422);
+        } catch (QueryException $e) {
+            $msg = str_contains($e->getMessage(), '23505')
+                ? 'Ya existe un período registrado para esa gestión y semestre.'
+                : $e->getMessage();
+            return response()->apiError($msg, null, 409);
         } catch (Throwable $e) {
             return response()->apiError($e->getMessage(), null, 409);
         }
@@ -136,8 +142,15 @@ class ConfiguracionSemestralController
                 'estado'             => 'sometimes|boolean',
             ]);
             return response()->apiSuccess(['periodo' => $this->service->modificar_periodo($id, $v)], 'Periodo actualizado.');
+        } catch (ValidationException $e) {
+            return response()->apiError('Datos inválidos.', $e->errors(), 422);
         } catch (DomainException $e) {
             return response()->apiError($e->getMessage(), null, $e->getCode() ?: 404);
+        } catch (QueryException $e) {
+            $msg = str_contains($e->getMessage(), '23505')
+                ? 'Ya existe un período registrado para esa gestión y semestre.'
+                : $e->getMessage();
+            return response()->apiError($msg, null, 409);
         }
     }
 
@@ -174,6 +187,11 @@ class ConfiguracionSemestralController
             return response()->apiSuccess($this->service->crear_grupo($v), 'Grupo creado.', 201);
         } catch (ValidationException $e) {
             return response()->apiError('Datos inválidos.', $e->errors(), 422);
+        } catch (QueryException $e) {
+            $msg = str_contains($e->getMessage(), '23505')
+                ? 'Ese grupo ya se encuentra registrado para la materia y período seleccionados.'
+                : $e->getMessage();
+            return response()->apiError($msg, null, 409);
         } catch (Throwable $e) {
             return response()->apiError($e->getMessage(), null, 409);
         }

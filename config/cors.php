@@ -27,6 +27,9 @@ return [
         'Content-Type',
         'X-Requested-With',
         'Accept',
+        'X-Usuario-Ci',
+        'X-Usuario-Id',
+        'X-Evento',
     ],
 
     'exposed_headers' => ['*'],

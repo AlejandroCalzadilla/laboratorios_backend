@@ -35,36 +35,76 @@ class GestionInventarioService
             $query->whereNull('item_padre_id');
         }
 
-        return $query->get()->map(fn (ItemInventario $item) => [
-            'id'                       => $item->id,
-            'codigo'                   => $item->codigo,
-            'nombre'                   => $item->nombre,
-            'descripcion'              => $item->descripcion,
-            'foto'                     => $item->foto,
-            'stock'                    => (int) $item->stock,
-            'tipo'                     => $item->tipo,
-            'estado'                   => $item->estado,
-            'ubicacion'                => $item->ubicacion,
-            'laboratorio_id'           => $item->laboratorio_id,
-            'laboratorio'              => $item->laboratorio ? "{$item->laboratorio->codigo} · {$item->laboratorio->nombre}" : null,
-            'laboratorio_codigo'       => $item->laboratorio?->codigo,
-            'item_padre_id'            => $item->item_padre_id,
-            'padre'                    => $item->padre?->only(['id', 'codigo', 'nombre']),
-            'componentes'              => $item->componentes->map(fn (ItemInventario $c) => [
-                'id'             => $c->id,
-                'codigo'         => $c->codigo,
-                'nombre'         => $c->nombre,
-                'descripcion'    => $c->descripcion,
-                'tipo'           => $c->tipo,
-                'estado'         => $c->estado,
-                'stock'          => (int) $c->stock,
-                'ubicacion'      => $c->ubicacion,
-                'laboratorio_id' => $c->laboratorio_id,
-                'item_padre_id'  => $c->item_padre_id,
-            ])->values()->all(),
-            'componentes_count'        => (int) $item->componentes_count,
-            'tickets_incidencia_count' => (int) $item->tickets_incidencia_count,
-        ])->values()->all();
+        $ticketsAbiertos = TicketIncidencia::with(['usuarioReporta:ci,nombres,apellidos', 'itemInventario:id,codigo,nombre'])
+            ->where('estado', '<>', 'RESUELTO')
+            ->whereNotNull('item_inventario_id')
+            ->orderByRaw("CASE prioridad WHEN 'ALTA' THEN 1 WHEN 'MEDIA' THEN 2 ELSE 3 END")
+            ->orderByDesc('fecha_incidencia')
+            ->get()
+            ->groupBy('item_inventario_id');
+
+        $formatearTicket = fn (TicketIncidencia $t) => [
+            'id'               => $t->id,
+            'asunto'           => $t->asunto,
+            'descripcion'      => $t->descripcion,
+            'prioridad'        => $t->prioridad,
+            'estado'           => $t->estado,
+            'fecha_incidencia' => $t->fecha_incidencia,
+            'item_codigo'      => $t->itemInventario?->codigo,
+            'item_nombre'      => $t->itemInventario?->nombre,
+            'reporta_nombre'   => $t->usuarioReporta?->nombre_completo,
+        ];
+
+        return $query->get()->map(function (ItemInventario $item) use ($ticketsAbiertos, $formatearTicket) {
+            $abiertosPropios = $ticketsAbiertos->get($item->id, collect());
+            $abiertosHijos = $item->componentes->flatMap(fn (ItemInventario $c) => $ticketsAbiertos->get($c->id, collect()));
+            $abiertosTotales = $abiertosPropios->concat($abiertosHijos)->values();
+            $principal = $abiertosTotales->first();
+            $ticketsAbiertosCount = $abiertosTotales->count();
+
+            $estadoEfectivo = ($ticketsAbiertosCount > 0 && $item->estado !== 'BAJA')
+                ? 'CON_INCIDENCIA'
+                : $item->estado;
+
+            return [
+                'id'                       => $item->id,
+                'codigo'                   => $item->codigo,
+                'nombre'                   => $item->nombre,
+                'descripcion'              => $item->descripcion,
+                'foto'                     => $item->foto,
+                'stock'                    => (int) $item->stock,
+                'tipo'                     => $item->tipo,
+                'estado'                   => $item->estado,
+                'estado_efectivo'          => $estadoEfectivo,
+                'tickets_abiertos_count'   => $ticketsAbiertosCount,
+                'incidencia_activa'        => $principal ? $formatearTicket($principal) : null,
+                'ubicacion'                => $item->ubicacion,
+                'laboratorio_id'           => $item->laboratorio_id,
+                'laboratorio'              => $item->laboratorio ? "{$item->laboratorio->codigo} · {$item->laboratorio->nombre}" : null,
+                'laboratorio_codigo'       => $item->laboratorio?->codigo,
+                'item_padre_id'            => $item->item_padre_id,
+                'padre'                    => $item->padre?->only(['id', 'codigo', 'nombre']),
+                'componentes'              => $item->componentes->map(function (ItemInventario $c) use ($ticketsAbiertos) {
+                    $cAbiertos = $ticketsAbiertos->get($c->id, collect())->count();
+                    return [
+                        'id'                     => $c->id,
+                        'codigo'                 => $c->codigo,
+                        'nombre'                 => $c->nombre,
+                        'descripcion'            => $c->descripcion,
+                        'tipo'                   => $c->tipo,
+                        'estado'                 => $c->estado,
+                        'estado_efectivo'        => ($cAbiertos > 0 && $c->estado !== 'BAJA') ? 'CON_INCIDENCIA' : $c->estado,
+                        'tickets_abiertos_count' => $cAbiertos,
+                        'stock'                  => (int) $c->stock,
+                        'ubicacion'              => $c->ubicacion,
+                        'laboratorio_id'         => $c->laboratorio_id,
+                        'item_padre_id'          => $c->item_padre_id,
+                    ];
+                })->values()->all(),
+                'componentes_count'        => (int) $item->componentes_count,
+                'tickets_incidencia_count' => (int) $item->tickets_incidencia_count,
+            ];
+        })->values()->all();
     }
 
     public function crearItem(array $data): ItemInventario
@@ -205,14 +245,32 @@ class GestionInventarioService
 
     public function crearTicket(array $data): TicketIncidencia
     {
+        $itemId = !empty($data['item_inventario_id']) ? (int) $data['item_inventario_id'] : null;
+        $labId = $data['laboratorio_id'] ?? null;
+
+        if ($itemId) {
+            $item = ItemInventario::find($itemId);
+            if ($item) {
+                $labId = $labId ?? $item->laboratorio_id;
+                if (strtoupper((string) ($data['prioridad'] ?? 'MEDIA')) === 'ALTA' && $item->estado === 'OPERATIVO') {
+                    $item->update(['estado' => 'DANADO']);
+                }
+                if ($item->item_padre_id && strtoupper((string) ($data['prioridad'] ?? 'MEDIA')) === 'ALTA') {
+                    ItemInventario::where('id', $item->item_padre_id)
+                        ->where('estado', 'OPERATIVO')
+                        ->update(['estado' => 'DANADO']);
+                }
+            }
+        }
+
         return TicketIncidencia::create([
             'asunto'             => $data['asunto'],
             'descripcion'        => $data['descripcion'],
             'estado'             => 'PENDIENTE',
             'prioridad'          => strtoupper($data['prioridad'] ?? 'MEDIA'),
             'fecha_incidencia'   => now(),
-            'laboratorio_id'     => $data['laboratorio_id'] ?? null,
-            'item_inventario_id' => $data['item_inventario_id'] ?? null,
+            'laboratorio_id'     => $labId,
+            'item_inventario_id' => $itemId,
             'usuario_reporta_ci' => (string) $data['usuario_reporta_ci'],
         ]);
     }
@@ -222,11 +280,52 @@ class GestionInventarioService
         $t = TicketIncidencia::find($id);
         if (!$t) throw new DomainException('Ticket no encontrado.', 404);
 
-        if (!empty($data['solucion_aplicada']) && ($data['estado'] ?? '') === 'RESUELTO' && empty($data['fecha_solucion'])) {
+        $estadoDestinoEquipo = $data['estado_equipo_destino'] ?? 'OPERATIVO';
+        unset($data['estado_equipo_destino']);
+
+        if (($data['estado'] ?? '') === 'RESUELTO' && empty($data['fecha_solucion'])) {
             $data['fecha_solucion'] = now();
         }
+
         $t->update($data);
+
+        if ($t->estado === 'RESUELTO' && $t->item_inventario_id) {
+            $this->sincronizarEstadoTrasResolucion($t->item_inventario_id, $estadoDestinoEquipo);
+        }
+
         return $t->refresh();
+    }
+
+    private function sincronizarEstadoTrasResolucion(int $itemId, string $estadoDestino): void
+    {
+        $item = ItemInventario::find($itemId);
+        if (!$item) return;
+
+        $tieneOtroAbierto = TicketIncidencia::where('item_inventario_id', $item->id)
+            ->where('estado', '<>', 'RESUELTO')
+            ->exists();
+
+        if (!$tieneOtroAbierto && $item->estado !== 'BAJA') {
+            $item->update(['estado' => $estadoDestino]);
+        }
+
+        if ($item->item_padre_id) {
+            $padre = ItemInventario::find($item->item_padre_id);
+            if ($padre && $padre->estado !== 'BAJA') {
+                $idsRelacionados = ItemInventario::where('item_padre_id', $padre->id)
+                    ->pluck('id')
+                    ->push($padre->id)
+                    ->all();
+
+                $padreTieneAbiertos = TicketIncidencia::whereIn('item_inventario_id', $idsRelacionados)
+                    ->where('estado', '<>', 'RESUELTO')
+                    ->exists();
+
+                if (!$padreTieneAbiertos) {
+                    $padre->update(['estado' => $estadoDestino]);
+                }
+            }
+        }
     }
 
     public function eliminarTicket(int $id): void

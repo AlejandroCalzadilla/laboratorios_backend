@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AsistenciaAuxiliar;
+use App\Models\HorarioAuxiliar;
 use App\Models\Usuario;
 use Carbon\Carbon;
 use DomainException;
@@ -18,19 +19,35 @@ class ControlAsistenciaService
             ->orderBy('apellidos')
             ->get();
 
-        $registros = AsistenciaAuxiliar::with('auxiliar')
+        $horariosPorAux = HorarioAuxiliar::with('laboratorio:id,codigo,nombre')
+            ->orderBy('dia_semana')
+            ->orderBy('hora_inicio')
+            ->get()
+            ->groupBy('auxiliar_ci');
+
+        $registrosCol = AsistenciaAuxiliar::with('auxiliar')
             ->whereBetween('fecha', [$desde, $hasta])
             ->when($auxiliarCi, fn ($q) => $q->where('auxiliar_ci', $auxiliarCi))
             ->orderByDesc('fecha')
             ->orderBy('auxiliar_ci')
-            ->get()
-            ->map(fn (AsistenciaAuxiliar $a) => $this->formatear($a))
+            ->get();
+
+        $registros = $registrosCol
+            ->map(fn (AsistenciaAuxiliar $a) => $this->formatear($a, $horariosPorAux->get($a->auxiliar_ci, collect())))
             ->values()
             ->all();
+
+        $resumen = [
+            'presentes' => $registrosCol->where('estado', 'PRESENTE')->count(),
+            'ausentes'  => $registrosCol->where('estado', 'AUSENTE')->count(),
+            'retrasos'  => $registrosCol->where('estado', 'RETRASO')->count(),
+            'total'     => $registrosCol->count(),
+        ];
 
         return [
             'desde'      => $desde,
             'hasta'      => $hasta,
+            'resumen'    => $resumen,
             'registros'  => $registros,
             'auxiliares' => $auxiliares->map(fn (Usuario $u) => [
                 'ci'     => $u->ci,
@@ -175,8 +192,27 @@ class ControlAsistenciaService
         ]);
     }
 
-    private function formatear(AsistenciaAuxiliar $a): array
+    private function formatear(AsistenciaAuxiliar $a, $turnosAuxiliar = null): array
     {
+        $horarioTexto = null;
+        $laboratorioCodigo = null;
+
+        $turnos = $turnosAuxiliar ?? HorarioAuxiliar::with('laboratorio:id,codigo,nombre')
+            ->where('auxiliar_ci', $a->auxiliar_ci)
+            ->orderBy('hora_inicio')
+            ->get();
+
+        if ($turnos->isNotEmpty()) {
+            $diaIso = $a->fecha ? Carbon::parse($a->fecha)->dayOfWeekIso : null;
+            $turno = ($diaIso ? $turnos->firstWhere('dia_semana', $diaIso) : null) ?? $turnos->first();
+            if ($turno) {
+                $hi = substr((string) $turno->hora_inicio, 0, 5);
+                $hf = substr((string) $turno->hora_fin, 0, 5);
+                $horarioTexto = "{$hi}-{$hf}";
+                $laboratorioCodigo = $turno->laboratorio?->codigo ?? $turno->laboratorio?->nombre;
+            }
+        }
+
         return [
             'id'              => $a->id,
             'fecha'           => $a->fecha,
@@ -188,6 +224,8 @@ class ControlAsistenciaService
             'observacion'     => $a->observacion,
             'auxiliar_ci'     => $a->auxiliar_ci,
             'auxiliar_nombre' => $a->auxiliar?->nombre_completo,
+            'horario'         => $horarioTexto,
+            'laboratorio'     => $laboratorioCodigo,
         ];
     }
 }

@@ -33,34 +33,50 @@ class ReportesEstadisticasService
         ];
     }
 
-    public function reporteReservas(string $desde, string $hasta): array
+    public function reporteReservas(string $desde, string $hasta, array $filtros = []): array
     {
-        $porEstado = DB::table('Reserva')
+        $aplicar = function ($query, string $alias = '') use ($desde, $hasta, $filtros) {
+            $col = fn (string $c) => $alias ? "{$alias}.{$c}" : $c;
+            $query->whereBetween($col('fecha_reserva'), [$desde, $hasta]);
+            if (!empty($filtros['laboratorio_id'])) {
+                $query->where($col('laboratorio_id'), (int) $filtros['laboratorio_id']);
+            }
+            if (!empty($filtros['estado'])) {
+                $query->where($col('estado'), strtoupper((string) $filtros['estado']));
+            }
+            if (!empty($filtros['usuario_ci'])) {
+                $query->where($col('solicitante_ci'), (string) $filtros['usuario_ci']);
+            }
+            return $query;
+        };
+
+        $porEstado = $aplicar(DB::table('Reserva'))
             ->select('estado', DB::raw('COUNT(*) AS total'))
-            ->whereBetween('fecha_reserva', [$desde, $hasta])
             ->groupBy('estado')
             ->orderByDesc('total')
             ->get();
 
-        $porLaboratorio = DB::table('Reserva AS r')
-            ->join('Laboratorio AS l', 'l.id', '=', 'r.laboratorio_id')
-            ->whereBetween('r.fecha_reserva', [$desde, $hasta])
+        $porLaboratorio = $aplicar(
+            DB::table('Reserva AS r')->join('Laboratorio AS l', 'l.id', '=', 'r.laboratorio_id'),
+            'r'
+        )
             ->select('l.nombre AS laboratorio', 'l.codigo', DB::raw('COUNT(*) AS total'))
             ->groupBy('l.id', 'l.nombre', 'l.codigo')
             ->orderByDesc('total')
             ->get();
 
-        $porPrioridad = DB::table('Reserva')
-            ->whereBetween('fecha_reserva', [$desde, $hasta])
+        $porPrioridad = $aplicar(DB::table('Reserva'))
             ->select('prioridad', DB::raw('COUNT(*) AS total'))
             ->groupBy('prioridad')
             ->orderByDesc('prioridad')
             ->get();
 
-        $detalle = DB::table('Reserva AS r')
-            ->join('Laboratorio AS l', 'l.id', '=', 'r.laboratorio_id')
-            ->join('Usuario AS u', 'u.ci', '=', 'r.solicitante_ci')
-            ->whereBetween('r.fecha_reserva', [$desde, $hasta])
+        $detalle = $aplicar(
+            DB::table('Reserva AS r')
+                ->join('Laboratorio AS l', 'l.id', '=', 'r.laboratorio_id')
+                ->join('Usuario AS u', 'u.ci', '=', 'r.solicitante_ci'),
+            'r'
+        )
             ->orderByDesc('r.fecha_reserva')
             ->orderBy('r.hora_inicio')
             ->limit(200)
@@ -79,10 +95,23 @@ class ReportesEstadisticasService
         ];
     }
 
-    public function reporteInventario(): array
+    public function reporteInventario(array $filtros = []): array
     {
-        $items = DB::table('Item_inventario AS i')
-            ->leftJoin('Laboratorio AS l', 'l.id', '=', 'i.laboratorio_id')
+        $aplicar = function ($query, string $alias = '') use ($filtros) {
+            $col = fn (string $c) => $alias ? "{$alias}.{$c}" : $c;
+            if (!empty($filtros['laboratorio_id'])) {
+                $query->where($col('laboratorio_id'), (int) $filtros['laboratorio_id']);
+            }
+            if (!empty($filtros['estado'])) {
+                $query->where($col('estado'), strtoupper((string) $filtros['estado']));
+            }
+            return $query;
+        };
+
+        $items = $aplicar(
+            DB::table('Item_inventario AS i')->leftJoin('Laboratorio AS l', 'l.id', '=', 'i.laboratorio_id'),
+            'i'
+        )
             ->select(
                 'i.id', 'i.codigo', 'i.nombre', 'i.stock', 'i.tipo', 'i.estado', 'i.ubicacion',
                 'l.codigo AS laboratorio_codigo', 'l.nombre AS laboratorio_nombre'
@@ -90,26 +119,30 @@ class ReportesEstadisticasService
             ->orderBy('i.codigo')
             ->get();
 
-        $porTipo = DB::table('Item_inventario')
+        $porTipo = $aplicar(DB::table('Item_inventario'))
             ->select('tipo', DB::raw('COUNT(*) AS total'))
             ->groupBy('tipo')
             ->orderByDesc('total')
             ->get();
 
-        $porEstado = DB::table('Item_inventario')
+        $porEstado = $aplicar(DB::table('Item_inventario'))
             ->select('estado', DB::raw('COUNT(*) AS total'))
             ->groupBy('estado')
             ->orderByDesc('total')
             ->get();
 
-        $porUbicacion = DB::table('Item_inventario')
+        $porUbicacion = $aplicar(DB::table('Item_inventario'))
             ->select('ubicacion', DB::raw('COUNT(*) AS total'))
             ->groupBy('ubicacion')
             ->get();
 
-        $pcsPorLaboratorio = DB::table('Item_inventario AS i')
+        $pcsQuery = DB::table('Item_inventario AS i')
             ->join('Laboratorio AS l', 'l.id', '=', 'i.laboratorio_id')
-            ->where('i.tipo', 'PC')
+            ->where('i.tipo', 'PC');
+        if (!empty($filtros['laboratorio_id'])) {
+            $pcsQuery->where('i.laboratorio_id', (int) $filtros['laboratorio_id']);
+        }
+        $pcsPorLaboratorio = $pcsQuery
             ->groupBy('l.id', 'l.codigo', 'l.nombre')
             ->orderBy('l.id')
             ->select(
@@ -135,23 +168,62 @@ class ReportesEstadisticasService
         ];
     }
 
-    public function reporteTickets(string $desde, string $hasta): array
+    public function reporteTickets(string $desde, string $hasta, array $filtros = []): array
     {
-        $porEstado = DB::table('Ticket_incidencia')
+        $aplicar = function ($query, string $alias = '') use ($desde, $hasta, $filtros) {
+            $col = fn (string $c) => $alias ? "{$alias}.{$c}" : $c;
+            $query->whereBetween(DB::raw("DATE({$col('fecha_incidencia')})"), [$desde, $hasta]);
+            if (!empty($filtros['laboratorio_id'])) {
+                $query->where($col('laboratorio_id'), (int) $filtros['laboratorio_id']);
+            }
+            if (!empty($filtros['estado'])) {
+                $query->where($col('estado'), strtoupper((string) $filtros['estado']));
+            }
+            if (!empty($filtros['usuario_ci'])) {
+                $ci = (string) $filtros['usuario_ci'];
+                $query->where(function ($sub) use ($col, $ci) {
+                    $sub->where($col('usuario_reporta_ci'), $ci)
+                        ->orWhere($col('usuario_atiende_ci'), $ci);
+                });
+            }
+            return $query;
+        };
+
+        $porEstado = $aplicar(DB::table('Ticket_incidencia'))
             ->select('estado', DB::raw('COUNT(*) AS total'))
             ->groupBy('estado')
             ->get();
 
-        $porPrioridad = DB::table('Ticket_incidencia')
+        $porPrioridad = $aplicar(DB::table('Ticket_incidencia'))
             ->select('prioridad', DB::raw('COUNT(*) AS total'))
             ->groupBy('prioridad')
             ->get();
 
-        $porLaboratorio = DB::table('Ticket_incidencia AS t')
-            ->leftJoin('Laboratorio AS l', 'l.id', '=', 't.laboratorio_id')
+        $porLaboratorio = $aplicar(
+            DB::table('Ticket_incidencia AS t')->leftJoin('Laboratorio AS l', 'l.id', '=', 't.laboratorio_id'),
+            't'
+        )
             ->select(DB::raw("COALESCE(l.codigo || ' · ' || l.nombre, 'General / Sin sala') AS laboratorio"), DB::raw('COUNT(*) AS total'))
             ->groupBy('l.codigo', 'l.nombre')
             ->orderByDesc('total')
+            ->get();
+
+        $detalle = $aplicar(
+            DB::table('Ticket_incidencia AS t')
+                ->leftJoin('Laboratorio AS l', 'l.id', '=', 't.laboratorio_id')
+                ->leftJoin('Item_inventario AS i', 'i.id', '=', 't.item_inventario_id')
+                ->leftJoin('Usuario AS ur', 'ur.ci', '=', 't.usuario_reporta_ci')
+                ->leftJoin('Usuario AS ua', 'ua.ci', '=', 't.usuario_atiende_ci'),
+            't'
+        )
+            ->orderByDesc('t.fecha_incidencia')
+            ->limit(200)
+            ->select(
+                't.id', 't.asunto', 't.prioridad', 't.estado', 't.fecha_incidencia', 't.solucion_aplicada',
+                'l.codigo AS laboratorio_codigo', 'i.codigo AS item_codigo', 'i.nombre AS item_nombre',
+                DB::raw("TRIM(ur.nombres || ' ' || ur.apellidos) AS reporta"),
+                DB::raw("TRIM(ua.nombres || ' ' || ua.apellidos) AS atiende")
+            )
             ->get();
 
         $total = (int) $porEstado->sum('total');
@@ -161,22 +233,35 @@ class ReportesEstadisticasService
             'por_estado'      => $porEstado,
             'por_prioridad'   => $porPrioridad,
             'por_laboratorio' => $porLaboratorio,
+            'detalle'         => $detalle,
             'total_tickets'   => $total,
             'tasa_resolucion' => $total > 0 ? round(($resueltos / $total) * 100, 1) : 100.0,
         ];
     }
 
-    public function reporteAsistencia(string $desde, string $hasta): array
+    public function reporteAsistencia(string $desde, string $hasta, array $filtros = []): array
     {
-        $porEstado = DB::table('Asistencia_auxiliar')
-            ->whereBetween('fecha', [$desde, $hasta])
+        $aplicar = function ($query, string $alias = '') use ($desde, $hasta, $filtros) {
+            $col = fn (string $c) => $alias ? "{$alias}.{$c}" : $c;
+            $query->whereBetween($col('fecha'), [$desde, $hasta]);
+            if (!empty($filtros['estado'])) {
+                $query->where($col('estado'), strtoupper((string) $filtros['estado']));
+            }
+            if (!empty($filtros['usuario_ci'])) {
+                $query->where($col('auxiliar_ci'), (string) $filtros['usuario_ci']);
+            }
+            return $query;
+        };
+
+        $porEstado = $aplicar(DB::table('Asistencia_auxiliar'))
             ->select('estado', DB::raw('COUNT(*) AS total'))
             ->groupBy('estado')
             ->get();
 
-        $porAuxiliar = DB::table('Asistencia_auxiliar AS a')
-            ->join('Usuario AS u', 'u.ci', '=', 'a.auxiliar_ci')
-            ->whereBetween('a.fecha', [$desde, $hasta])
+        $porAuxiliar = $aplicar(
+            DB::table('Asistencia_auxiliar AS a')->join('Usuario AS u', 'u.ci', '=', 'a.auxiliar_ci'),
+            'a'
+        )
             ->groupBy('a.auxiliar_ci', 'u.nombres', 'u.apellidos')
             ->orderByDesc(DB::raw('COUNT(*)'))
             ->select(
@@ -195,25 +280,127 @@ class ReportesEstadisticasService
         ];
     }
 
-    public function reporteAccesos(string $desde, string $hasta): array
+    public function reporteAccesos(string $desde, string $hasta, array $filtros = []): array
     {
         $visitas = ContadorPagina::orderByDesc('cantidad')->get()->map(fn ($c) => [
             'pagina'  => $c->nombre,
             'visitas' => $c->cantidad,
         ]);
 
-        $bitacora = DB::table('bitacora AS b')
+        $bitacoraQuery = DB::table('bitacora AS b')
             ->leftJoin('Usuario AS u', 'u.ci', '=', 'b.usuario_ci')
             ->whereBetween('b.fecha', [$desde, $hasta])
             ->orderByDesc('b.fecha')
-            ->orderByDesc('b.hora')
-            ->limit(100)
+            ->orderByDesc('b.hora');
+
+        if (!empty($filtros['usuario_ci'])) {
+            $bitacoraQuery->where('b.usuario_ci', (string) $filtros['usuario_ci']);
+        }
+        if (!empty($filtros['estado'])) {
+            $bitacoraQuery->where('b.tipo_evento', 'ILIKE', '%' . $filtros['estado'] . '%');
+        }
+
+        $bitacora = $bitacoraQuery
+            ->limit(150)
             ->select('b.id', 'b.fecha', 'b.hora', 'b.tipo_evento', 'b.direccion_ip', 'b.usuario_ci', 'u.nombres', 'u.apellidos', 'u.email')
             ->get();
 
         return [
             'visitas_por_pagina' => $visitas,
             'bitacora'           => $bitacora,
+        ];
+    }
+
+    public function reporteObjetosPerdidos(string $desde, string $hasta, array $filtros = []): array
+    {
+        $q = DB::table('Objeto_perdido AS o')
+            ->leftJoin('Laboratorio AS l', 'l.id', '=', 'o.laboratorio_id')
+            ->leftJoin('Usuario AS ur', 'ur.ci', '=', 'o.usuario_registra_ci')
+            ->leftJoin('Usuario AS ue', 'ue.ci', '=', 'o.usuario_entrega_ci')
+            ->whereBetween('o.fecha_hallazgo', [$desde, $hasta]);
+
+        if (!empty($filtros['laboratorio_id'])) {
+            $q->where('o.laboratorio_id', (int) $filtros['laboratorio_id']);
+        }
+        if (!empty($filtros['estado'])) {
+            $est = strtoupper((string) $filtros['estado']);
+            if ($est === 'ENTREGADO') $q->where('o.estado_devolucion', true);
+            elseif ($est === 'EN_CUSTODIA') $q->where('o.estado_devolucion', false);
+        }
+        if (!empty($filtros['usuario_ci'])) {
+            $ci = (string) $filtros['usuario_ci'];
+            $q->where(function ($sub) use ($ci) {
+                $sub->where('o.usuario_registra_ci', $ci)
+                    ->orWhere('o.usuario_entrega_ci', $ci);
+            });
+        }
+
+        $detalle = $q->orderByDesc('o.fecha_hallazgo')
+            ->select(
+                'o.id', 'o.nombre', 'o.descripcion_objeto', 'o.estado_devolucion',
+                'o.fecha_hallazgo', 'o.fecha_entrega', 'o.nombre_reclamador', 'o.codigo_reclamador',
+                'l.codigo AS laboratorio_codigo', 'l.nombre AS laboratorio_nombre',
+                DB::raw("TRIM(ur.nombres || ' ' || ur.apellidos) AS registra_nombre"),
+                DB::raw("TRIM(ue.nombres || ' ' || ue.apellidos) AS entrega_nombre")
+            )
+            ->get();
+
+        $custodia = $detalle->where('estado_devolucion', false)->count();
+        $entregados = $detalle->where('estado_devolucion', true)->count();
+
+        $porEstado = collect([
+            ['estado' => 'EN CUSTODIA', 'total' => $custodia],
+            ['estado' => 'ENTREGADO', 'total' => $entregados],
+        ]);
+
+        return [
+            'total'       => $detalle->count(),
+            'en_custodia' => $custodia,
+            'entregados'  => $entregados,
+            'por_estado'  => $porEstado,
+            'detalle'     => $detalle,
+        ];
+    }
+
+    public function reporteUsuarios(array $filtros = []): array
+    {
+        $q = DB::table('Usuario')->orderBy('apellidos')->orderBy('nombres');
+        if (!empty($filtros['estado'])) {
+            $est = strtoupper((string) $filtros['estado']);
+            if ($est === 'ACTIVO') $q->where('activo', true);
+            elseif ($est === 'INACTIVO') $q->where('activo', false);
+        }
+        if (!empty($filtros['usuario_ci'])) {
+            $q->where('ci', (string) $filtros['usuario_ci']);
+        }
+
+        $lista = $q->get()->map(function ($u) {
+            $rol = 'Usuario';
+            if ($u->is_decano)     $rol = 'Decano';
+            elseif ($u->is_director)   $rol = 'Director';
+            elseif ($u->is_encargado)  $rol = 'Encargado';
+            elseif ($u->is_docente)    $rol = 'Docente';
+            elseif ($u->is_auxiliar)   $rol = 'Auxiliar';
+            elseif ($u->is_estudiante) $rol = 'Estudiante';
+
+            return [
+                'ci'      => $u->ci,
+                'nombre'  => trim("{$u->nombres} {$u->apellidos}"),
+                'email'   => $u->email,
+                'rol'     => $rol,
+                'activo'  => (bool) $u->activo,
+                'estado'  => $u->activo ? 'ACTIVO' : 'INACTIVO',
+            ];
+        });
+
+        $porRol = $lista->groupBy('rol')->map(fn ($grp, $rol) => ['rol' => $rol, 'total' => $grp->count()])->values();
+
+        return [
+            'total'     => $lista->count(),
+            'activos'   => $lista->where('activo', true)->count(),
+            'inactivos' => $lista->where('activo', false)->count(),
+            'por_rol'   => $porRol,
+            'detalle'   => $lista->values(),
         ];
     }
 

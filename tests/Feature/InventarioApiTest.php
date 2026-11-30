@@ -56,7 +56,8 @@ class InventarioApiTest extends TestCase
                 'estado' => 'RESUELTO',
                 'solucion_aplicada' => 'Intento Decano',
                 'usuario_atiende_ci' => '1000001',
-            ])->assertStatus(403);
+            ])->assertStatus(403)
+            ->assertJsonPath('message', 'No tiene permisos para resolver incidencias.');
 
         // Encargado / Auxiliar SÍ puede resolver tickets (200)
         $this->withHeaders(['X-Usuario-Ci' => '1000005'])
@@ -121,6 +122,39 @@ class InventarioApiTest extends TestCase
         $this->assertSame(1, $pc['componentes_count']);
         $this->assertCount(1, $pc['componentes']);
         $this->assertSame('TEST-MON-41', $pc['componentes'][0]['codigo']);
+
+        // Crear ticket ALTA sobre el componente hijo -> PC padre debe quedar CON_INCIDENCIA
+        $monId = $pc['componentes'][0]['id'];
+        $tRes = $this->withHeaders(['X-Usuario-Ci' => '1000004'])
+            ->postJson('/api/inventario/tickets', [
+                'asunto' => 'Monitor no enciende',
+                'descripcion' => 'Sin señal HDMI',
+                'prioridad' => 'ALTA',
+                'item_inventario_id' => $monId,
+                'usuario_reporta_ci' => '1000004',
+            ]);
+        $tRes->assertStatus(201);
+        $tId = $tRes->json('data.ticket.id');
+
+        $listInc = collect($this->getJson('/api/inventario/items?tipo=PC&laboratorio_id=1')->json('data.items'))
+            ->firstWhere('id', $pcId);
+        $this->assertSame('CON_INCIDENCIA', $listInc['estado_efectivo']);
+        $this->assertSame(1, $listInc['tickets_abiertos_count']);
+        $this->assertSame('Monitor no enciende', $listInc['incidencia_activa']['asunto']);
+
+        // Resolver ticket -> PC vuelve a OPERATIVO
+        $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->putJson("/api/inventario/tickets/{$tId}", [
+                'estado' => 'RESUELTO',
+                'solucion_aplicada' => 'Cable HDMI reemplazado',
+                'estado_equipo_destino' => 'OPERATIVO',
+            ])->assertStatus(200);
+
+        $listOk = collect($this->getJson('/api/inventario/items?tipo=PC&laboratorio_id=1')->json('data.items'))
+            ->firstWhere('id', $pcId);
+        $this->assertSame('OPERATIVO', $listOk['estado_efectivo']);
+        $this->assertSame('OPERATIVO', $listOk['estado']);
+        $this->assertSame(0, $listOk['tickets_abiertos_count']);
     }
 
     public function test_rechaza_ubicacion_laboratorio_sin_lab_y_pc_con_padre(): void

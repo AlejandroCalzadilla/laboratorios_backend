@@ -95,14 +95,23 @@ class GestionInventarioController
     public function actualizarTicket(Request $request, int $id)
     {
         $v = $request->validate([
-            'asunto'             => 'sometimes|string|max:200',
-            'descripcion'        => 'sometimes|string',
-            'solucion_aplicada'  => 'sometimes|nullable|string',
-            'estado'             => 'sometimes|in:PENDIENTE,EN_PROCESO,RESUELTO',
-            'prioridad'          => 'sometimes|in:BAJA,MEDIA,ALTA',
-            'usuario_atiende_ci' => 'sometimes|nullable|string|exists:Usuario,ci',
-            'fecha_solucion'     => 'sometimes|nullable|date',
+            'asunto'                => 'sometimes|string|max:200',
+            'descripcion'           => 'sometimes|string',
+            'solucion_aplicada'     => 'sometimes|nullable|string',
+            'estado'                => 'sometimes|in:PENDIENTE,EN_PROCESO,RESUELTO',
+            'prioridad'             => 'sometimes|in:BAJA,MEDIA,ALTA',
+            'usuario_atiende_ci'    => 'sometimes|nullable|string|exists:Usuario,ci',
+            'fecha_solucion'        => 'sometimes|nullable|date',
+            'estado_equipo_destino' => 'sometimes|in:OPERATIVO,EN_MANTENIMIENTO',
         ]);
+
+        if (empty($v['usuario_atiende_ci'])) {
+            $actorCi = $request->header('X-Usuario-Ci') ?? $request->header('X-Usuario-Id');
+            if ($actorCi) {
+                $v['usuario_atiende_ci'] = (string) $actorCi;
+            }
+        }
+
         try {
             return response()->apiSuccess(['ticket' => $this->service->actualizarTicket($id, $v)], 'Ticket actualizado.');
         } catch (DomainException $e) {

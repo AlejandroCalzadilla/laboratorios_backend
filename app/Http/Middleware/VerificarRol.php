@@ -49,9 +49,13 @@ class VerificarRol
         }
 
         $rolActual = $usuario->getRolPrincipal();
+        $mensaje = str_contains($request->path(), 'inventario/tickets')
+            ? 'No tiene permisos para resolver incidencias.'
+            : "Acceso denegado: el rol {$rolActual} no tiene permisos para ejecutar esta acción.";
+
         return response()->json([
             'success' => false,
-            'message' => "Acceso denegado: el rol {$rolActual} no tiene permisos para ejecutar esta acción.",
+            'message' => $mensaje,
         ], 403);
     }
 

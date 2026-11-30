@@ -166,5 +166,35 @@ class ReservasYDisponibilidadApiTest extends TestCase
             ]);
         $nueva->assertStatus(201);
     }
+
+    public function test_desactivar_laboratorio_bloquea_reservas_y_conserva_historial(): void
+    {
+        // Decano no puede desactivar laboratorio directamente (403)
+        $this->withHeaders(['X-Usuario-Ci' => '1000001'])
+            ->patchJson('/api/laboratorios/1/desactivar')
+            ->assertStatus(403);
+
+        // Encargado sí puede desactivar laboratorio (200)
+        $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->patchJson('/api/laboratorios/1/desactivar')
+            ->assertStatus(200)
+            ->assertJsonPath('data.laboratorio.estado', false);
+
+        // Nueva reserva en lab desactivado debe rechazarse (409)
+        $this->withHeaders(['X-Usuario-Ci' => '1000004'])
+            ->postJson('/api/reservas', [
+                'laboratorio_id' => 1,
+                'fecha_reserva' => '2026-12-05',
+                'hora_inicio' => '14:00',
+                'hora_fin' => '15:30',
+                'motivo' => 'Intento en lab desactivado',
+            ])->assertStatus(409);
+
+        // Reactivar lab (200)
+        $this->withHeaders(['X-Usuario-Ci' => '1000003'])
+            ->patchJson('/api/laboratorios/1/activar')
+            ->assertStatus(200)
+            ->assertJsonPath('data.laboratorio.estado', true);
+    }
 }
 

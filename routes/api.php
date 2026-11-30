@@ -49,29 +49,29 @@ Route::middleware([RegistrarBitacora::class])->group(function () {
     /* ================= Configuración Semestral ================= */
     Route::prefix('periodos')->group(function () {
         Route::get('/', [Semestral::class, 'listar_periodos']);
-        Route::post('/', [Semestral::class, 'crear_periodo']);
-        Route::put('/{id}', [Semestral::class, 'modificar_periodo'])->whereNumber('id');
-        Route::delete('/{id}', [Semestral::class, 'eliminar_periodo'])->whereNumber('id');
+        Route::post('/', [Semestral::class, 'crear_periodo'])->middleware('rol:decano,director,encargado');
+        Route::put('/{id}', [Semestral::class, 'modificar_periodo'])->whereNumber('id')->middleware('rol:decano,director,encargado');
+        Route::delete('/{id}', [Semestral::class, 'eliminar_periodo'])->whereNumber('id')->middleware('rol:decano,director,encargado');
     });
 
     Route::prefix('grupos')->group(function () {
         Route::get('/', [Semestral::class, 'listar_grupos']);
-        Route::post('/', [Semestral::class, 'crear_grupo']);
-        Route::delete('/{id}', [Semestral::class, 'eliminar_grupo'])->whereNumber('id');
+        Route::post('/', [Semestral::class, 'crear_grupo'])->middleware('rol:decano,director,encargado');
+        Route::delete('/{id}', [Semestral::class, 'eliminar_grupo'])->whereNumber('id')->middleware('rol:decano,director,encargado');
     });
 
     Route::prefix('materias')->group(function () {
         Route::get('/', [Semestral::class, 'listar_materias']);
-        Route::post('/', [Semestral::class, 'crear_materia']);
-        Route::put('/{id}', [Semestral::class, 'modificar_materia'])->whereNumber('id');
-        Route::delete('/{id}', [Semestral::class, 'eliminar_materia'])->whereNumber('id');
+        Route::post('/', [Semestral::class, 'crear_materia'])->middleware('rol:decano,director,encargado');
+        Route::put('/{id}', [Semestral::class, 'modificar_materia'])->whereNumber('id')->middleware('rol:decano,director,encargado');
+        Route::delete('/{id}', [Semestral::class, 'eliminar_materia'])->whereNumber('id')->middleware('rol:decano,director,encargado');
     });
 
     Route::prefix('carreras')->group(function () {
         Route::get('/', [Semestral::class, 'listar_carreras']);
-        Route::post('/', [Semestral::class, 'crear_carrera']);
-        Route::put('/{id}', [Semestral::class, 'modificar_carrera'])->whereNumber('id');
-        Route::delete('/{id}', [Semestral::class, 'eliminar_carrera'])->whereNumber('id');
+        Route::post('/', [Semestral::class, 'crear_carrera'])->middleware('rol:decano,director,encargado');
+        Route::put('/{id}', [Semestral::class, 'modificar_carrera'])->whereNumber('id')->middleware('rol:decano,director,encargado');
+        Route::delete('/{id}', [Semestral::class, 'eliminar_carrera'])->whereNumber('id')->middleware('rol:decano,director,encargado');
     });
 
     /* ================= Carga Horaria Base y Turnos Auxiliares ================= */
@@ -79,6 +79,8 @@ Route::middleware([RegistrarBitacora::class])->group(function () {
         Route::get('/', [Carga::class, 'listar_laboratorios']);
         Route::post('/', [Carga::class, 'crear_laboratorio'])->middleware('rol:encargado,director');
         Route::put('/{id}', [Carga::class, 'modificar_laboratorio'])->whereNumber('id')->middleware('rol:encargado,director');
+        Route::patch('/{id}/desactivar', [Carga::class, 'desactivar_laboratorio'])->whereNumber('id')->middleware('rol:encargado,director');
+        Route::patch('/{id}/activar', [Carga::class, 'activar_laboratorio'])->whereNumber('id')->middleware('rol:encargado,director');
         Route::delete('/{id}', [Carga::class, 'eliminar_laboratorio'])->whereNumber('id')->middleware('rol:encargado,director');
     });
 
@@ -102,10 +104,10 @@ Route::middleware([RegistrarBitacora::class])->group(function () {
         Route::get('/', [Reservas::class, 'index']);
         Route::get('/solicitantes', [Reservas::class, 'solicitantes']);
         Route::get('/auxiliares-turno', [Reservas::class, 'auxiliaresTurno']);
-        Route::post('/', [Reservas::class, 'store']);
-        Route::patch('/{id}/resolver-excepcion', [Reservas::class, 'resolverExcepcion'])->whereNumber('id');
-        Route::patch('/{id}/rechazar-excepcion', [Reservas::class, 'rechazarExcepcion'])->whereNumber('id');
-        Route::patch('/{id}/cancelar', [Reservas::class, 'cancelar'])->whereNumber('id');
+        Route::post('/', [Reservas::class, 'store'])->middleware('rol:decano,director,encargado,docente,auxiliar');
+        Route::patch('/{id}/resolver-excepcion', [Reservas::class, 'resolverExcepcion'])->whereNumber('id')->middleware('rol:director,encargado');
+        Route::patch('/{id}/rechazar-excepcion', [Reservas::class, 'rechazarExcepcion'])->whereNumber('id')->middleware('rol:director,encargado');
+        Route::patch('/{id}/cancelar', [Reservas::class, 'cancelar'])->whereNumber('id')->middleware('rol:decano,director,encargado,docente,auxiliar');
     });
 
     /* ================= CU5. Permutas de Horario y Chat Interno ================= */
@@ -114,8 +116,8 @@ Route::middleware([RegistrarBitacora::class])->group(function () {
         Route::get('/mis-horarios', [PermutasChat::class, 'misHorarios']);
         Route::get('/auxiliares-disponibles', [PermutasChat::class, 'auxiliaresDisponibles']);
         Route::post('/auxiliares-disponibles', [PermutasChat::class, 'auxiliaresDisponibles']);
-        Route::post('/', [PermutasChat::class, 'storePermuta']);
-        Route::patch('/{id}/responder', [PermutasChat::class, 'responderPermuta'])->whereNumber('id');
+        Route::post('/', [PermutasChat::class, 'storePermuta'])->middleware('rol:auxiliar,encargado');
+        Route::patch('/{id}/responder', [PermutasChat::class, 'responderPermuta'])->whereNumber('id')->middleware('rol:auxiliar,encargado');
     });
 
     Route::prefix('chat')->group(function () {
@@ -150,13 +152,13 @@ Route::middleware([RegistrarBitacora::class])->group(function () {
     /* ================= CU7. Control de Asistencia ================= */
     Route::prefix('asistencia')->group(function () {
         Route::get('/', [ControlAsistenciaController::class, 'listar']);
-        Route::post('/marcar', [ControlAsistenciaController::class, 'marcar'])->middleware('rol:encargado,auxiliar,director');
-        Route::post('/salida', [ControlAsistenciaController::class, 'registrarSalida'])->middleware('rol:encargado,auxiliar,director');
-        Route::post('/justificar', [ControlAsistenciaController::class, 'justificar'])->middleware('rol:encargado,director');
-        Route::post('/toma', [ControlAsistenciaController::class, 'iniciarToma'])->middleware('rol:encargado,director');
-        Route::get('/toma/{sesion}/qr', [ControlAsistenciaController::class, 'qr'])->middleware('rol:encargado,director');
-        Route::post('/toma/{sesion}/pausar', [ControlAsistenciaController::class, 'pausarToma'])->middleware('rol:encargado,director');
-        Route::post('/escanear', [ControlAsistenciaController::class, 'escanear'])->middleware('rol:encargado,auxiliar,director');
+        Route::post('/marcar', [ControlAsistenciaController::class, 'marcar'])->middleware('rol:encargado');
+        Route::post('/salida', [ControlAsistenciaController::class, 'registrarSalida'])->middleware('rol:encargado,auxiliar');
+        Route::post('/justificar', [ControlAsistenciaController::class, 'justificar'])->middleware('rol:encargado');
+        Route::post('/toma', [ControlAsistenciaController::class, 'iniciarToma'])->middleware('rol:encargado');
+        Route::get('/toma/{sesion}/qr', [ControlAsistenciaController::class, 'qr'])->middleware('rol:encargado');
+        Route::post('/toma/{sesion}/pausar', [ControlAsistenciaController::class, 'pausarToma'])->middleware('rol:encargado');
+        Route::post('/escanear', [ControlAsistenciaController::class, 'escanear'])->middleware('rol:encargado,auxiliar');
     });
 
     /* ================= CU8. Reportes, Visitas, Búsqueda y Bitácora ================= */
@@ -170,12 +172,16 @@ Route::middleware([RegistrarBitacora::class])->group(function () {
 
     Route::prefix('reportes')->group(function () {
         Route::get('/dashboard', [Reportes::class, 'dashboard']);
-        Route::middleware('rol:decano,director,encargado')->group(function () {
+        Route::middleware('rol:decano,director,encargado,docente')->group(function () {
             Route::get('/reservas', [Reportes::class, 'reservas']);
             Route::get('/inventario', [Reportes::class, 'inventario']);
             Route::get('/tickets', [Reportes::class, 'tickets']);
+        });
+        Route::middleware('rol:decano,director,encargado')->group(function () {
             Route::get('/asistencia', [Reportes::class, 'asistencia']);
             Route::get('/accesos', [Reportes::class, 'accesos']);
+            Route::get('/objetos-perdidos', [Reportes::class, 'objetosPerdidos']);
+            Route::get('/usuarios', [Reportes::class, 'usuarios']);
             Route::get('/exportar/{tipo}', [Reportes::class, 'exportar']);
         });
     });

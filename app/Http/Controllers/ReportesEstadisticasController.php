@@ -22,6 +22,11 @@ class ReportesEstadisticasController
         return [$desde, $hasta];
     }
 
+    private function filtros(Request $request): array
+    {
+        return $request->only(['laboratorio_id', 'estado', 'usuario_ci']);
+    }
+
     public function dashboard(Request $request): JsonResponse
     {
         [$desde, $hasta] = $this->rango($request);
@@ -31,30 +36,41 @@ class ReportesEstadisticasController
     public function reservas(Request $request): JsonResponse
     {
         [$desde, $hasta] = $this->rango($request);
-        return response()->apiSuccess($this->service->reporteReservas($desde, $hasta));
+        return response()->apiSuccess($this->service->reporteReservas($desde, $hasta, $this->filtros($request)));
     }
 
-    public function inventario(): JsonResponse
+    public function inventario(Request $request): JsonResponse
     {
-        return response()->apiSuccess($this->service->reporteInventario());
+        return response()->apiSuccess($this->service->reporteInventario($this->filtros($request)));
     }
 
     public function tickets(Request $request): JsonResponse
     {
         [$desde, $hasta] = $this->rango($request);
-        return response()->apiSuccess($this->service->reporteTickets($desde, $hasta));
+        return response()->apiSuccess($this->service->reporteTickets($desde, $hasta, $this->filtros($request)));
     }
 
     public function asistencia(Request $request): JsonResponse
     {
         [$desde, $hasta] = $this->rango($request);
-        return response()->apiSuccess($this->service->reporteAsistencia($desde, $hasta));
+        return response()->apiSuccess($this->service->reporteAsistencia($desde, $hasta, $this->filtros($request)));
     }
 
     public function accesos(Request $request): JsonResponse
     {
         [$desde, $hasta] = $this->rango($request);
-        return response()->apiSuccess($this->service->reporteAccesos($desde, $hasta));
+        return response()->apiSuccess($this->service->reporteAccesos($desde, $hasta, $this->filtros($request)));
+    }
+
+    public function objetosPerdidos(Request $request): JsonResponse
+    {
+        [$desde, $hasta] = $this->rango($request);
+        return response()->apiSuccess($this->service->reporteObjetosPerdidos($desde, $hasta, $this->filtros($request)));
+    }
+
+    public function usuarios(Request $request): JsonResponse
+    {
+        return response()->apiSuccess($this->service->reporteUsuarios($this->filtros($request)));
     }
 
     public function registrarVisita(Request $request): JsonResponse
@@ -160,9 +176,10 @@ class ReportesEstadisticasController
     public function exportar(Request $request, string $tipo)
     {
         [$desde, $hasta] = $this->rango($request);
+        $filtros = $this->filtros($request);
         $formato = strtolower((string) $request->query('formato', 'csv'));
 
-        [$titulo, $columnas, $filas] = $this->armarTablaExportacion($tipo, $desde, $hasta);
+        [$titulo, $columnas, $filas] = $this->armarTablaExportacion($tipo, $desde, $hasta, $filtros);
 
         if ($formato === 'excel' || $formato === 'xls') {
             $html = "<html><head><meta charset=\"UTF-8\"></head><body>"
@@ -199,13 +216,13 @@ class ReportesEstadisticasController
         ]);
     }
 
-    private function armarTablaExportacion(string $tipo, string $desde, string $hasta): array
+    private function armarTablaExportacion(string $tipo, string $desde, string $hasta, array $filtros = []): array
     {
         return match ($tipo) {
             'reservas' => [
                 'Reporte de Reservas',
                 ['ID', 'Fecha', 'Inicio', 'Fin', 'Laboratorio', 'Solicitante', 'Prioridad', 'Estado', 'Motivo'],
-                collect($this->service->reporteReservas($desde, $hasta)['detalle'])->map(fn ($r) => [
+                collect($this->service->reporteReservas($desde, $hasta, $filtros)['detalle'])->map(fn ($r) => [
                     $r->id,
                     $r->fecha_reserva,
                     substr((string) $r->hora_inicio, 0, 5),
@@ -220,7 +237,7 @@ class ReportesEstadisticasController
             'inventario' => [
                 'Reporte de Inventario',
                 ['Código', 'Nombre', 'Tipo', 'Estado', 'Ubicación', 'Laboratorio', 'Stock'],
-                collect($this->service->reporteInventario()['items'])->map(fn ($i) => [
+                collect($this->service->reporteInventario($filtros)['items'])->map(fn ($i) => [
                     $i->codigo,
                     $i->nombre,
                     $i->tipo,
@@ -233,25 +250,20 @@ class ReportesEstadisticasController
             'tickets' => [
                 'Reporte de Incidencias',
                 ['ID', 'Fecha', 'Asunto', 'Laboratorio / Ítem', 'Prioridad', 'Estado', 'Solución'],
-                DB::table('Ticket_incidencia AS t')
-                    ->leftJoin('Laboratorio AS l', 'l.id', '=', 't.laboratorio_id')
-                    ->leftJoin('Item_inventario AS i', 'i.id', '=', 't.item_inventario_id')
-                    ->orderByDesc('t.fecha_incidencia')
-                    ->get()
-                    ->map(fn ($t) => [
-                        $t->id,
-                        $t->fecha_incidencia,
-                        $t->asunto,
-                        trim(($t->codigo ?? '') . ' ' . ($t->nombre ?? '')) ?: 'General',
-                        $t->prioridad,
-                        $t->estado,
-                        $t->solucion_aplicada ?? 'Pendiente',
-                    ])->all(),
+                collect($this->service->reporteTickets($desde, $hasta, $filtros)['detalle'])->map(fn ($t) => [
+                    $t->id,
+                    $t->fecha_incidencia,
+                    $t->asunto,
+                    trim(($t->laboratorio_codigo ?? '') . ' ' . ($t->item_codigo ?? '') . ' ' . ($t->item_nombre ?? '')) ?: 'General',
+                    $t->prioridad,
+                    $t->estado,
+                    $t->solucion_aplicada ?? 'Pendiente',
+                ])->all(),
             ],
             'asistencia' => [
                 'Reporte de Asistencia de Auxiliares',
                 ['Auxiliar', 'CI', 'Total Registros', 'Presentes', 'Retrasos', 'Ausentes'],
-                collect($this->service->reporteAsistencia($desde, $hasta)['por_auxiliar'])->map(fn ($a) => [
+                collect($this->service->reporteAsistencia($desde, $hasta, $filtros)['por_auxiliar'])->map(fn ($a) => [
                     $a->auxiliar,
                     $a->auxiliar_ci,
                     $a->total,
@@ -260,10 +272,35 @@ class ReportesEstadisticasController
                     $a->ausentes,
                 ])->all(),
             ],
+            'objetos-perdidos' => [
+                'Reporte de Objetos Perdidos',
+                ['ID', 'Objeto', 'Laboratorio', 'Hallazgo', 'Registrado por', 'Estado', 'Reclamador', 'Entrega'],
+                collect($this->service->reporteObjetosPerdidos($desde, $hasta, $filtros)['detalle'])->map(fn ($o) => [
+                    $o->id,
+                    $o->nombre,
+                    $o->laboratorio_codigo ?? 'General',
+                    $o->fecha_hallazgo,
+                    $o->registra_nombre ?? '—',
+                    $o->estado_devolucion ? 'ENTREGADO' : 'EN CUSTODIA',
+                    $o->nombre_reclamador ?? '—',
+                    $o->fecha_entrega ?? '—',
+                ])->all(),
+            ],
+            'usuarios' => [
+                'Reporte de Usuarios y Roles',
+                ['CI', 'Nombre Completo', 'Email', 'Rol', 'Estado'],
+                collect($this->service->reporteUsuarios($filtros)['detalle'])->map(fn ($u) => [
+                    $u['ci'],
+                    $u['nombre'],
+                    $u['email'],
+                    $u['rol'],
+                    $u['estado'],
+                ])->all(),
+            ],
             default => [
                 'Reporte de Accesos y Bitácora',
                 ['Fecha', 'Hora', 'Usuario', 'CI', 'Evento', 'IP'],
-                collect($this->service->reporteAccesos($desde, $hasta)['bitacora'])->map(fn ($b) => [
+                collect($this->service->reporteAccesos($desde, $hasta, $filtros)['bitacora'])->map(fn ($b) => [
                     $b->fecha,
                     $b->hora,
                     trim("{$b->nombres} {$b->apellidos}"),

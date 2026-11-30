@@ -70,6 +70,26 @@ class CargaHorariaService
         $lab->delete();
     }
 
+    public function desactivar_laboratorio(int $id): Laboratorio
+    {
+        $lab = Laboratorio::find($id);
+        if (!$lab) {
+            throw new DomainException('Laboratorio no encontrado.', 404);
+        }
+        $lab->update(['estado' => false]);
+        return $lab->refresh();
+    }
+
+    public function activar_laboratorio(int $id): Laboratorio
+    {
+        $lab = Laboratorio::find($id);
+        if (!$lab) {
+            throw new DomainException('Laboratorio no encontrado.', 404);
+        }
+        $lab->update(['estado' => true]);
+        return $lab->refresh();
+    }
+
     public function listar_horarios(array $filtros = []): array
     {
         $query = HorarioLaboratorio::with(['laboratorio', 'grupoPeriodo.grupo.materia', 'grupoPeriodo.periodo'])
@@ -116,6 +136,14 @@ class CargaHorariaService
         $gp = GrupoPeriodo::with('grupo.materia')->find((int) $data['grupo_periodo_id']);
         if (!$gp) {
             throw new DomainException('Grupo de periodo no encontrado.', 404);
+        }
+
+        $lab = Laboratorio::find($labId);
+        if (!$lab) {
+            throw new DomainException('Laboratorio no encontrado.', 404);
+        }
+        if (!$lab->estado) {
+            throw new DomainException('El laboratorio se encuentra desactivado y no acepta nuevas asignaciones de horario.', 422);
         }
 
         // Validar solapamiento de clase en mismo laboratorio/día/periodo
@@ -184,6 +212,14 @@ class CargaHorariaService
 
     public function crear_horario_auxiliar(array $data): HorarioAuxiliar
     {
+        $lab = Laboratorio::find((int) $data['laboratorio_id']);
+        if (!$lab) {
+            throw new DomainException('Laboratorio no encontrado.', 404);
+        }
+        if (!$lab->estado) {
+            throw new DomainException('El laboratorio se encuentra desactivado y no acepta nuevas asignaciones.', 422);
+        }
+
         $hi = strlen($data['hora_inicio']) === 5 ? $data['hora_inicio'] . ':00' : $data['hora_inicio'];
         $hf = strlen($data['hora_fin']) === 5 ? $data['hora_fin'] . ':00' : $data['hora_fin'];
 
@@ -221,6 +257,8 @@ class CargaHorariaService
         $labQuery = Laboratorio::orderBy('codigo');
         if (!empty($params['laboratorio_id'])) {
             $labQuery->where('id', (int) $params['laboratorio_id']);
+        } else {
+            $labQuery->where('estado', true);
         }
         $labs = $labQuery->get();
 

@@ -258,12 +258,12 @@ class GestionUsuariosService
             $menu[] = ['id' => 'usuarios', 'titulo' => 'Usuarios', 'icono' => 'users', 'nivel' => $nivelUsr];
         }
 
-        if ($u->is_decano || $u->is_director || $u->is_encargado) {
+        if ($u->is_decano || $u->is_director || $u->is_encargado || $u->is_docente || $u->is_auxiliar || $u->is_estudiante) {
             $menu[] = [
                 'id'     => 'semestre',
-                'titulo' => 'Config. Semestral',
+                'titulo' => 'Períodos y Académico',
                 'icono'  => 'calendar',
-                'nivel'  => $u->is_director ? 'Total' : 'Consulta',
+                'nivel'  => ($u->is_decano || $u->is_director || $u->is_encargado) ? 'Total' : 'Consulta',
             ];
         }
 
@@ -280,7 +280,7 @@ class GestionUsuariosService
                 'id'     => 'asistencia',
                 'titulo' => 'Asistencia',
                 'icono'  => 'check',
-                'nivel'  => ($u->is_encargado || $u->is_auxiliar) ? 'Total' : 'Consulta',
+                'nivel'  => $u->is_encargado ? 'Total' : ($u->is_auxiliar ? 'QR y Consulta' : 'Consulta'),
             ];
             $menu[] = [
                 'id'     => 'permutas',
@@ -288,16 +288,21 @@ class GestionUsuariosService
                 'icono'  => 'chat',
                 'nivel'  => $u->is_auxiliar ? 'Total' : 'Consulta',
             ];
+        }
+
+        if ($u->is_encargado || $u->is_auxiliar || $u->is_decano || $u->is_director || $u->is_docente || $u->is_estudiante) {
             $menu[] = [
                 'id'     => 'inventario',
-                'titulo' => 'Inventario',
+                'titulo' => $u->is_estudiante ? 'Objetos Perdidos' : 'Inventario',
                 'icono'  => 'box',
-                'nivel'  => ($u->is_auxiliar || $u->is_encargado) ? 'Total' : 'Consulta',
+                'nivel'  => ($u->is_auxiliar || $u->is_encargado) ? 'Total' : ($u->is_estudiante ? 'Objetos Perdidos' : 'Consulta'),
             ];
         }
 
+        if ($u->is_decano || $u->is_director || $u->is_encargado || $u->is_docente) {
+            $menu[] = ['id' => 'reportes', 'titulo' => 'Reportes', 'icono' => 'chart', 'nivel' => $u->is_docente ? 'Limitado' : 'Total'];
+        }
         if ($u->is_decano || $u->is_director || $u->is_encargado) {
-            $menu[] = ['id' => 'reportes', 'titulo' => 'Reportes', 'icono' => 'chart', 'nivel' => 'Total'];
             $menu[] = ['id' => 'bitacora', 'titulo' => 'Bitácora', 'icono' => 'shield', 'nivel' => 'Total'];
         }
 
